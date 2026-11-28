@@ -1,4 +1,10 @@
 {
-  "totale": 0,
-  "accessi": []
+  "totale": 1,
+  "accessi": [
+    {
+      "n": 1,
+      "utente": "anonimo",
+      "orario": "2026-11-28T20:26:44Z"
+    }
+  ]
 }
