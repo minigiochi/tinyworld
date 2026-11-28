@@ -1,0 +1,21 @@
+# Storico utenti (accessi e presenze)
+
+Il server registra: **accessi** (dopo il nickname), **partite** (apertura del gioco), **ingressi/uscite dal mondo condiviso** con durata, utenti per giorno e picco di giocatori online. Si conservano solo nickname, tipo di account (Google/ospite) e un **ID anonimo** (hash): niente e-mail.
+
+I dati stanno in un file nel **tuo Google Drive** (`tinyworld-storico.json`), aggiornato dal server ogni minuto e allo spegnimento.
+
+## Attivazione (una sola volta)
+1. **Crea il file su Drive**: sul tuo Google Drive crea un file di testo vuoto chiamato `tinyworld-storico.json` (Nuovo → Carica file, oppure crea un documento di testo e scarica/ricarica come .json). Apri il file: l'ID è la parte lunga nel link (`drive.google.com/file/d/ID/view`).
+2. **Service account**: console.cloud.google.com → stesso progetto del login → *API e servizi → Libreria* → abilita **Google Drive API** (se non lo è già). Poi *IAM e amministrazione → Account di servizio → Crea account di servizio* (nome `tinyworld-storico`, nessun ruolo). Aprilo → *Chiavi → Aggiungi chiave → Crea nuova chiave → JSON*: scarica il file.
+3. **Condividi il file** con l'indirizzo e-mail del service account (finisce con `iam.gserviceaccount.com`), ruolo **Editor**.
+4. **Render** → servizio tinyworld → *Environment*, aggiungi:
+   - `GOOGLE_SA_JSON` = tutto il contenuto del file JSON scaricato
+   - `HISTORY_FILE_ID` = l'ID del file Drive
+   - `ADMIN_KEY` = una parola d'ordine lunga a tua scelta
+   - (facoltativo) `HISTORY_SALT` = testo casuale per gli ID anonimi
+5. Salva: Render riavvia. Apri `https://tinyworld-uyf6.onrender.com/storico?key=LA_TUA_CHIAVE` (anche `/storico.json` per i dati grezzi). Senza `ADMIN_KEY` la pagina non esiste.
+
+Senza queste variabili il server salva su un file locale che **si azzera a ogni riavvio di Render gratuito** (va bene solo per prove). Se Drive dà errore, lo vedi in cima alla pagina `/storico`.
+
+## Privacy
+Avvisa gli utenti (es. nella schermata di accesso) che registri nickname e statistiche d'uso. Per cancellare i dati di un utente modifica il file JSON su Drive.

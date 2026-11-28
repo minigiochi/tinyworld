@@ -8,6 +8,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { WebSocketServer } = require('ws');
+const history = require('./history');
 
 const PORT = +process.env.PORT || 8080;
 const SEED = (+process.env.WORLD_SEED || 20260101) | 0;
@@ -35,6 +36,7 @@ function broadcast(o, except) { players.forEach((p) => { if (p.id !== except) se
 /* ---------- HTTP ---------- */
 const server = http.createServer((req, res) => {
   const url = decodeURIComponent((req.url || '/').split('?')[0]);
+  if (history.handle(req, res, url, new URL(req.url || '/', 'http://x').searchParams)) return;
   if (url === '/healthz') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
     const nw = Date.now(); res.end(JSON.stringify({ ok: true, players: players.size, uptimeS: Math.round((nw - started) / 1000), list: [...players.values()].map((p) => ({ id: p.id, name: p.name, conn: Math.round((nw - p.joined) / 1000), idle: Math.round((nw - (p.seen || p.joined)) / 1000), pos: p.ts ? [Math.round(p.x), Math.round(p.z)] : null })) }));
@@ -70,6 +72,7 @@ wss.on('connection', (ws) => {
       const roster = others.concat([{ i: me.id, name: me.name, hero: me.hero }]);
       send(ws, m.re ? { t: 'wre', you: me.id, seed: SEED, players: roster } : { t: 'wstart', you: me.id, seed: SEED, players: roster });   // re: rientro dopo un riavvio, senza ricreare il mondo
       broadcast({ t: 'wj', p: { i: me.id, name: me.name, hero: me.hero } }, me.id);
+      try { history.coopIn(me.id, me.name, m.uid, m.uk); } catch (e) { /* ignora */ }
       log('entra', me.id, me.name, '(' + players.size + ')');
       return;
     }
@@ -84,7 +87,7 @@ wss.on('connection', (ws) => {
     }
   });
   ws.on('close', (code) => {
-    if (me && players.get(me.id) === me) { players.delete(me.id); broadcast({ t: 'wl', i: me.id }); log('esce', me.id, me.name, '(' + players.size + ')', 'codice', code, 'connesso', Math.round((Date.now() - me.joined) / 1000) + 's', 'silenzio', Math.round((Date.now() - me.seen) / 1000) + 's'); }
+    if (me && players.get(me.id) === me) { players.delete(me.id); try { history.coopOut(me.id); } catch (e) { /* ignora */ } broadcast({ t: 'wl', i: me.id }); log('esce', me.id, me.name, '(' + players.size + ')', 'codice', code, 'connesso', Math.round((Date.now() - me.joined) / 1000) + 's', 'silenzio', Math.round((Date.now() - me.seen) / 1000) + 's'); }
   });
   ws.on('error', () => {});
 });
@@ -113,5 +116,5 @@ setInterval(() => {
 setInterval(() => { wss.clients.forEach((ws) => { if ((ws.miss || 0) >= 3) { log('termino socket muto'); ws.terminate(); return; } ws.miss = ws.isAlive === false ? (ws.miss || 0) + 1 : 0; ws.isAlive = false; try { ws.ping(); } catch (e) {} }); }, 25000);
 
 function log() { console.log(new Date().toISOString(), ...arguments); }
-if (require.main === module) server.listen(PORT, () => log('Tiny World server su porta', PORT, '· seme', SEED, '· web:', WEB));
+if (require.main === module) { history.start(); } if (require.main === module) server.listen(PORT, () => log('Tiny World server su porta', PORT, '· seme', SEED, '· web:', WEB));
 module.exports = { server, players };

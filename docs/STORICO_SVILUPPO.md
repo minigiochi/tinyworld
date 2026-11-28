@@ -678,3 +678,7 @@ Segmenti di default a 3 (2 su telefono) in creatore/battaglia (prima 1: tronco e
 - Terza persona in battaglia: distanza predefinita 9 (era 5) e inclinazione maggiore (0.6 rad), migrazione una tantum del valore salvato (`tpv`).
 - I suggerimenti (💡) si nascondono a battaglia finita e non coprono più la schermata di vittoria/sconfitta.
 - Il suggerimento 💡 non compare sopra l'inventario. Inventario verificato su telefono in verticale (emulato).
+
+## Storico utenti
+- `server/history.js`: eventi `login`, `play`, ingresso/uscita dal mondo (durata), utenti e picco per giorno; salvataggio su Google Drive del proprietario (service account, senza librerie) o file locale; `POST /track` (client `web/track.js`) e pagina protetta `/storico?key=ADMIN_KEY`.
+- Verificato in locale (file locale, flush allo spegnimento, pagina e JSON). **Non verificato**: scrittura su Drive reale (servono le credenziali), vedi `docs/STORICO_UTENTI.md`.

@@ -454,7 +454,7 @@
   window.addEventListener('online', function () { var f = C.peers && C.peers[0]; if (SRV && W.on && f && !f.stop && SRV.readyState !== 1) { try { SRV.close(); } catch (e) {} } });
   function srvWire(ws, fake, re) {
     SRV = ws;
-    ws.onopen = function () { fake.tries = 0; fake.lm = Date.now(); ws.send(JSON.stringify({ t: 'hello', re: re ? 1 : 0, name: C.name, hero: slimH(buildMyHero(C.picked)) })); };
+    ws.onopen = function () { fake.tries = 0; fake.lm = Date.now(); var wh = window.__dbaWho ? window.__dbaWho() : {}; ws.send(JSON.stringify({ t: 'hello', re: re ? 1 : 0, name: C.name, uid: wh.s, uk: wh.k, hero: slimH(buildMyHero(C.picked)) })); };
     ws.onmessage = function (ev) { fake.lm = Date.now(); var m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (m && (m.t === 'wstart' || m.t === 'wre')) clearTimeout(joinTO); try { onMsg(fake, m); } catch (e) { console.error(e); } };
     ws.onerror = function () { if (!W.on && SRV === ws) srvFail('Collegamento al server non riuscito. Controlla l\'indirizzo.'); };
     ws.onclose = function () {
