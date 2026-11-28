@@ -29,3 +29,6 @@ Attivazione:
 3. Il file si aggiorna al massimo ogni 2 minuti e allo spegnimento del server.
 
 Nota: "unico" è deciso dal server con l'ID anonimo; per non ricontare tutti dopo ogni riavvio di Render serve anche il salvataggio su Google Drive qui sopra (il totale però riparte dal valore già scritto su GitHub).
+
+## ID progressivo
+Ogni utente unico (ospite o Google) riceve un **numero progressivo** (#1, #2, …) assegnato dal server alla prima volta che entra. Il numero è lo stesso del contatore su GitHub, compare nella pagina `/storico` (colonna ID) e nella schermata "Bentornato". Il client lo ricorda (`dba_pid`, sincronizzato col salvataggio Drive) e lo rimanda al server: dopo un riavvio di Render lo stesso utente mantiene il suo numero, e un numero già preso da un altro viene ignorato. Con lo stesso account Google su più dispositivi il numero è sempre lo stesso; un ospite su un altro browser ne riceve uno nuovo.

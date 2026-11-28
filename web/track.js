@@ -13,13 +13,15 @@
     if (!h) return '';
     return (/^https?:/.test(h) ? '' : (/^(localhost|127\.)/.test(h) ? 'http://' : 'https://')) + h.replace(/\/+$/, '');
   }
-  window.__dbaWho = who;
+  window.__dbaWho = who; try { window.__dbaPid = +localStorage.getItem('dba_pid') || 0; } catch (e) {}
   window.__dbaTrack = function (ev, mode) {
     try {
       var u = base(); if (!u) return; var w = who(); w.ev = ev; if (mode) w.m = mode;
-      var body = JSON.stringify(w);
-      if (navigator.sendBeacon) navigator.sendBeacon(u + '/track', new Blob([body], { type: 'text/plain' }));
-      else fetch(u + '/track', { method: 'POST', body: body, mode: 'no-cors', keepalive: true });
+      var p = 0; try { p = +localStorage.getItem('dba_pid') || 0; } catch (e) {} if (p) w.pid = p;
+      fetch(u + '/track', { method: 'POST', body: JSON.stringify(w), headers: { 'Content-Type': 'text/plain' }, keepalive: true })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) { if (j && j.id) { try { localStorage.setItem('dba_pid', String(j.id)); } catch (e) {} window.__dbaPid = j.id; } })
+        .catch(function () {});
     } catch (e) {}
   };
 })();

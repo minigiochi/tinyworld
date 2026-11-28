@@ -101,15 +101,18 @@ async function ghFlush() {
   } catch (e) { ghDirty = true; ghErr = 'salva: ' + e.message; console.log('github', ghErr); }
   ghBusy = false;
 }
-function ghNew() { G.totale++; G.accessi.push({ n: G.totale, utente: 'anonimo', orario: new Date().toISOString() }); ghDirty = true; }
+function ghNew(num) { G.totale = Math.max(G.totale, num); if (!G.accessi.some((a) => a.n === num)) { G.accessi.push({ n: num, utente: 'anonimo', orario: new Date().toISOString() }); G.accessi.sort((a, b) => a.n - b.n); } ghDirty = true; }
 
 /* ---------- registrazione eventi ---------- */
-function user(uid, nick, prov) {
+function user(uid, nick, prov, pid) {
   let u = S.users[uid];
   if (!u) {
     if (Object.keys(S.users).length >= MAXUSERS) return null;
-    ghNew();
-    u = S.users[uid] = { n: nick, p: prov, first: Date.now(), last: Date.now(), logins: 0, plays: 0, coop: 0, coopSec: 0, days: 0, ld: '' };
+    pid = Math.floor(+pid) || 0;
+    const taken = new Set(Object.values(S.users).map((x) => x.num));
+    const num = pid > 0 && pid < 1e9 && !taken.has(pid) ? pid : Math.max(S.next || 0, G.totale, ...taken) + 1;   // il numero già assegnato dal client si mantiene (utile dopo un riavvio senza Drive)
+    S.next = Math.max(S.next || 0, num); ghNew(num);
+    u = S.users[uid] = { num, n: nick, p: prov, first: Date.now(), last: Date.now(), logins: 0, plays: 0, coop: 0, coopSec: 0, days: 0, ld: '' };
   }
   if (nick) u.n = nick; if (prov) u.p = prov; u.last = Date.now();
   const d = today(); if (u.ld !== d) { u.ld = d; u.days++; }
@@ -123,11 +126,11 @@ function track(b) {
   if (!b || typeof b !== 'object') return false;
   const ev = ['login', 'play'].includes(b.ev) ? b.ev : null; if (!ev) return false;
   const kind = b.k === 'google' ? 'google' : 'guest', raw = clean(b.s, 80); if (!raw) return false;
-  const uid = uidOf(kind, raw), u = user(uid, clean(b.n, 20) || 'Giocatore', kind); if (!u) return false;
+  const uid = uidOf(kind, raw), u = user(uid, clean(b.n, 20) || 'Giocatore', kind, b.pid); if (!u) return false;
   const dd = day(); if (dd.u.indexOf(uid) < 0 && dd.u.length < 2000) dd.u.push(uid);
   if (ev === 'login') { u.logins++; dd.logins++; } else { u.plays++; dd.plays++; }
   note({ t: Date.now(), e: ev, u: uid, n: u.n, m: clean(b.m, 12) });
-  return uid;
+  return { uid, num: u.num };
 }
 /* ingresso/uscita dal mondo condiviso (server): uid facoltativo, altrimenti solo conteggio picco */
 function coopIn(conn, name, rawId, kind) {
@@ -149,12 +152,12 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const fmt = (t) => t ? new Date(t).toLocaleString('it-IT', { timeZone: 'Europe/Rome' }) : '-';
 const dur = (s) => s >= 3600 ? Math.floor(s / 3600) + ' h ' + Math.round(s % 3600 / 60) + ' min' : Math.round(s / 60) + ' min';
 function html() {
-  const us = Object.entries(S.users).sort((a, b) => b[1].last - a[1].last);
+  const us = Object.entries(S.users).sort((a, b) => b[1].num - a[1].num);
   const ds = Object.entries(S.days).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 30);
   return '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Storico Tiny World</title><style>body{font:14px system-ui;background:#120c06;color:#f3e3c3;margin:0;padding:14px}h1,h2{color:#fbbf24}table{border-collapse:collapse;width:100%;margin:8px 0 22px}td,th{border-bottom:1px solid #4a3416;padding:5px 8px;text-align:left}th{color:#fbbf24}.s{color:#9aa}</style>' +
     '<h1>📜 Storico Tiny World</h1><p class="s">Utenti: ' + us.length + ' · online ora nel mondo: ' + online.size + ' · salvataggio: ' + (useDrive() ? 'Google Drive' : 'file locale (si azzera ai riavvii)') + ' · ultimo salvataggio ' + fmt(lastSave) + (GH_TOKEN ? ' · GitHub: ' + G.totale + ' unici' + (ghErr ? ' <b style="color:#f87171">errore ' + esc(ghErr) + '</b>' : '') : '') + (lastErr ? ' · <b style="color:#f87171">errore ' + esc(lastErr) + '</b>' : '') + '</p>' +
     '<h2>Giorni</h2><table><tr><th>Data</th><th>Utenti diversi</th><th>Accessi</th><th>Partite</th><th>Ingressi coop</th><th>Picco online</th></tr>' + ds.map(([d, x]) => '<tr><td>' + d + '</td><td>' + x.u.length + '</td><td>' + x.logins + '</td><td>' + x.plays + '</td><td>' + x.coop + '</td><td>' + x.peak + '</td></tr>').join('') + '</table>' +
-    '<h2>Utenti</h2><table><tr><th>Nickname</th><th>Account</th><th>Primo accesso</th><th>Ultimo</th><th>Giorni</th><th>Accessi</th><th>Partite</th><th>Coop</th><th>Tempo coop</th></tr>' + us.map(([id, u]) => '<tr><td>' + esc(u.n) + '</td><td>' + esc(u.p) + '</td><td>' + fmt(u.first) + '</td><td>' + fmt(u.last) + '</td><td>' + u.days + '</td><td>' + u.logins + '</td><td>' + u.plays + '</td><td>' + u.coop + '</td><td>' + dur(u.coopSec) + '</td></tr>').join('') + '</table>' +
+    '<h2>Utenti</h2><table><tr><th>Nickname</th><th>Account</th><th>Primo accesso</th><th>Ultimo</th><th>Giorni</th><th>Accessi</th><th>Partite</th><th>Coop</th><th>Tempo coop</th></tr>' + us.map(([id, u]) => '<tr><td>#' + u.num + '</td><td>' + esc(u.n) + '</td><td>' + esc(u.p) + '</td><td>' + fmt(u.first) + '</td><td>' + fmt(u.last) + '</td><td>' + u.days + '</td><td>' + u.logins + '</td><td>' + u.plays + '</td><td>' + u.coop + '</td><td>' + dur(u.coopSec) + '</td></tr>').join('') + '</table>' +
     '<h2>Ultimi eventi</h2><table>' + S.recent.slice(-60).reverse().map((e) => '<tr><td>' + fmt(e.t) + '</td><td>' + esc(e.e) + '</td><td>' + esc(e.n || '') + '</td><td>' + esc(e.m || (e.s != null ? dur(e.s) : '')) + '</td></tr>').join('') + '</table>';
 }
 function handle(req, res, url, q) {
@@ -164,7 +167,7 @@ function handle(req, res, url, q) {
     if (req.method !== 'POST') { res.writeHead(405, cors); res.end(); return true; }
     let n = 0, buf = '';
     req.on('data', (c) => { n += c.length; if (n > 2048) { req.destroy(); } else buf += c; });
-    req.on('end', () => { let ok = false; try { ok = !!track(JSON.parse(buf)); } catch (e) { /* ignora */ } res.writeHead(ok ? 204 : 400, cors); res.end(); });
+    req.on('end', () => { let r = null; try { r = track(JSON.parse(buf)); } catch (e) { /* ignora */ } res.writeHead(r ? 200 : 400, Object.assign({ 'Content-Type': 'application/json' }, cors)); res.end(r ? JSON.stringify({ id: r.num }) : '{}'); });
     return true;
   }
   if (url === '/storico' || url === '/storico.json') {
