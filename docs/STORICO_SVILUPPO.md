@@ -677,3 +677,4 @@ Segmenti di default a 3 (2 su telefono) in creatore/battaglia (prima 1: tronco e
 - Corretto un tag malformato a fine `game.html` (link theme.css / fsguard.js).
 - Terza persona in battaglia: distanza predefinita 9 (era 5) e inclinazione maggiore (0.6 rad), migrazione una tantum del valore salvato (`tpv`).
 - I suggerimenti (💡) si nascondono a battaglia finita e non coprono più la schermata di vittoria/sconfitta.
+- Il suggerimento 💡 non compare sopra l'inventario. Inventario verificato su telefono in verticale (emulato).
