@@ -32,3 +32,6 @@ Nota: "unico" è deciso dal server con l'ID anonimo; per non ricontare tutti dop
 
 ## ID progressivo
 Ogni utente unico (ospite o Google) riceve un **numero progressivo** (#1, #2, …) assegnato dal server alla prima volta che entra. Il numero è lo stesso del contatore su GitHub, compare nella pagina `/storico` (colonna ID) e nella schermata "Bentornato". Il client lo ricorda (`dba_pid`, sincronizzato col salvataggio Drive) e lo rimanda al server: dopo un riavvio di Render lo stesso utente mantiene il suo numero, e un numero già preso da un altro viene ignorato. Con lo stesso account Google su più dispositivi il numero è sempre lo stesso; un ospite su un altro browser ne riceve uno nuovo.
+
+## Contatore su GitHub senza token (workflow `accessi.yml`)
+Alternativa al token: un'azione GitHub ogni 10 minuti legge `/storico.json` dal server e aggiorna `storico/accessi.json` sul ramo `stats` (unendo con i numeri già scritti). Servono solo: variabile `ADMIN_KEY` su Render e **lo stesso valore** come secret `ADMIN_KEY` in GitHub (Settings → Secrets and variables → Actions → New repository secret). Per provarlo subito: Actions → Accessi → Run workflow.

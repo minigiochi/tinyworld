@@ -1,0 +1,47 @@
+# Copia ogni 10 minuti il contatore degli utenti unici (anonimo + orario) da Render al ramo "stats".
+# Serve il secret ADMIN_KEY (lo stesso valore della variabile ADMIN_KEY su Render).
+name: Accessi
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: accessi
+  cancel-in-progress: false
+jobs:
+  aggiorna:
+    runs-on: ubuntu-latest
+    env:
+      SERVER_URL: https://tinyworld-uyf6.onrender.com
+      ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+    steps:
+      - name: Controlla il secret
+        run: |
+          if [ -z "$ADMIN_KEY" ]; then echo "Manca il secret ADMIN_KEY (Settings > Secrets and variables > Actions)"; exit 1; fi
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Prepara il ramo stats
+        run: |
+          git fetch origin stats:stats 2>/dev/null || git branch stats $(git rev-parse HEAD)
+          git switch stats
+      - name: Scarica lo storico dal server (sveglia Render se serve)
+        run: |
+          curl -fsS --retry 6 --retry-delay 20 --retry-all-errors --max-time 120 \
+            "$SERVER_URL/storico.json?key=$ADMIN_KEY" -o /tmp/s.json
+          jq -e '.users' /tmp/s.json >/dev/null
+      - name: Scrivi storico/accessi.json
+        run: |
+          mkdir -p storico
+          [ -f storico/accessi.json ] && cp storico/accessi.json /tmp/old.json || echo '{"accessi":[]}' > /tmp/old.json
+          # unisce i numeri già scritti con quelli del server (dopo un riavvio di Render i vecchi non si perdono)
+          jq --slurpfile old /tmp/old.json '[.users|to_entries[]|{n:.value.num,utente:"anonimo",orario:((.value.first/1000|floor)|todate)}] as $new | ($old[0].accessi + $new)|group_by(.n)|map(.[0])|sort_by(.n)|{totale:(map(.n)|max // 0),accessi:.}' /tmp/s.json > storico/accessi.json
+          cat storico/accessi.json | head -20
+      - name: Commit se cambiato
+        run: |
+          git config user.name "tinyworld-bot"; git config user.email "bot@users.noreply.github.com"
+          git add storico/accessi.json
+          if git diff --cached --quiet; then echo "nessuna novità"; else
+            git commit -m "Accessi: $(jq .totale storico/accessi.json)"; git push origin stats; fi
