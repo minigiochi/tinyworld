@@ -154,7 +154,7 @@
         // impostazioni camera (Orbita / 3ª persona / 1ª persona) dal pannello Impostazioni
         const SG = window.__dbaSet || {}, cm = SG.cameraMode; let subj = null;
         if (cm === 'third' || cm === 'first') { const ctl = window.__dbaCtl; subj = (ctl && ctl.on && eng.heroes.find((h) => h.id === ctl.id && h.alive && h.pos)) || eng.heroes.find((h) => h.alive && h.pos); }
-        if (subj) { const s0 = st.heroes[subj.id], f = s0 ? s0.face : 0; if (cm === 'third') r.camera({ yaw: f + Math.PI, pitch: .32, dist: SG.thirdPersonDistance || 5, target: [subj.pos.x, 1.7, subj.pos.z] }); else r.camera({ yaw: f + Math.PI, pitch: .02, dist: 1, target: [subj.pos.x + Math.sin(f), 1.8, subj.pos.z + Math.cos(f)] }); }
+        if (subj) { const s0 = st.heroes[subj.id], f = s0 ? s0.face : 0; if (cm === 'third') r.camera({ yaw: f + Math.PI, pitch: .6, dist: SG.thirdPersonDistance || 9, target: [subj.pos.x, 1.5, subj.pos.z] }); else r.camera({ yaw: f + Math.PI, pitch: .02, dist: 1, target: [subj.pos.x + Math.sin(f), 1.8, subj.pos.z + Math.cos(f)] }); }
         else if (SG.cameraDistance && st._cd !== SG.cameraDistance) { st._cd = SG.cameraDistance; r.camera({ dist: SG.cameraDistance }); }
         // camera: orbita lenta automatica finché l'utente non la muove
         if (!subj && st.auto) { st.yaw += dt * .06; r.camera({ yaw: st.yaw }); }

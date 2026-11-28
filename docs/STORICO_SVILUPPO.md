@@ -675,3 +675,4 @@ Segmenti di default a 3 (2 su telefono) in creatore/battaglia (prima 1: tronco e
 - Ogni avvio salva `dba_resume` (slot, solo/coop, modalità, eroe). Dopo il login, con una partita precedente, compare «Continua con queste scelte / Cambia scelte»: Continua apre `game.html?slot=N&resume=1` e rientra da solo (open world solo, oppure server coop con l'eroe scelto).
 - Messaggi guidati alla prima partita (schermata esperienza e scelta modalità), nascosti dopo il primo avvio (`dba_tips_done`).
 - Corretto un tag malformato a fine `game.html` (link theme.css / fsguard.js).
+- Terza persona in battaglia: distanza predefinita 9 (era 5) e inclinazione maggiore (0.6 rad), migrazione una tantum del valore salvato (`tpv`).

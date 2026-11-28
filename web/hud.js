@@ -133,7 +133,7 @@
     setInterval(() => { if (abp.classList.contains('on') && host.getClientRects().length > 0) abFill(); }, 500);
     /* visuale e distanza della telecamera (Orbita / 3ª persona / 1ª persona): salvate in dbaNextSettings, le stesse delle Impostazioni */
     const CMS = ['rotate', 'third', 'first'], CMN = { rotate: 'Orbita', third: 'Terza persona', first: 'Prima persona' }, CMI = { rotate: '🎥', third: '👤', first: '👁' };
-    const camS = () => window.__dbaSet || (window.__dbaSet = { cameraMode: 'rotate', cameraDistance: 16, thirdPersonDistance: 5 });
+    const camS = () => window.__dbaSet || (window.__dbaSet = { cameraMode: 'rotate', cameraDistance: 16, thirdPersonDistance: 9, tpv: 2 });
     const camSave = () => { try { if (window.__dbaSaveSet) window.__dbaSaveSet(camS()); else localStorage.setItem('dbaNextSettings', JSON.stringify(camS())); } catch (e) { } };
     const camBtn = q('[data-a=cam]'), camSync = () => { const m = camS().cameraMode; camBtn.textContent = CMI[m] || '🎥'; camBtn.title = 'Visuale: ' + (CMN[m] || 'Orbita') + ' (V)'; };
     const camCycle = () => { const S = camS(); S.cameraMode = CMS[(Math.max(0, CMS.indexOf(S.cameraMode)) + 1) % 3]; camSave(); camSync(); banner('Visuale: ' + CMN[S.cameraMode]); };
