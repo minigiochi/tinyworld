@@ -63,11 +63,52 @@ async function flush(force) {
   saving = false;
 }
 
+/* ---------- contatore pubblico su GitHub (ramo separato, per non far ripartire Render/Pages) ---------- */
+const GH_TOKEN = process.env.GITHUB_TOKEN || '', GH_REPO = process.env.GITHUB_REPO || 'minigiochi/tinyworld', GH_BRANCH = process.env.GITHUB_BRANCH || 'stats', GH_PATH = process.env.GITHUB_PATH || 'storico/accessi.json';
+let G = { totale: 0, accessi: [] }, ghDirty = false, ghBusy = false, ghSha = null, ghErr = '';
+const ghApi = (p, o) => fetch('https://api.github.com/repos/' + GH_REPO + p, Object.assign({ headers: { Authorization: 'Bearer ' + GH_TOKEN, Accept: 'application/vnd.github+json', 'User-Agent': 'tinyworld', 'Content-Type': 'application/json' } }, o));
+async function ghLoad() {
+  if (!GH_TOKEN) return;
+  try {
+    const r = await ghApi('/contents/' + GH_PATH + '?ref=' + GH_BRANCH);
+    if (r.status === 404) return;
+    const j = await r.json(); if (!r.ok) throw new Error(r.status + ' ' + (j.message || ''));
+    ghSha = j.sha; const d = JSON.parse(Buffer.from(j.content, 'base64').toString('utf8'));
+    if (d && Array.isArray(d.accessi)) G = { totale: Math.max(+d.totale || 0, d.accessi.length), accessi: d.accessi };
+  } catch (e) { ghErr = 'carica: ' + e.message; console.log('github', ghErr); }
+}
+async function ghFlush() {
+  if (!GH_TOKEN || !ghDirty || ghBusy) return;
+  ghBusy = true; ghDirty = false;
+  try {
+    if (!ghSha) {   // il file può esistere già (riavvio): recupera lo sha; se manca il ramo, crealo da main
+      let r = await ghApi('/contents/' + GH_PATH + '?ref=' + GH_BRANCH);
+      if (r.ok) ghSha = (await r.json()).sha;
+      else if (r.status === 404) {
+        const b = await ghApi('/git/ref/heads/' + GH_BRANCH);
+        if (b.status === 404) {
+          const repo = await (await ghApi('')).json(); const m = await (await ghApi('/git/ref/heads/' + (repo.default_branch || 'main'))).json();
+          const c = await ghApi('/git/refs', { method: 'POST', body: JSON.stringify({ ref: 'refs/heads/' + GH_BRANCH, sha: m.object.sha }) });
+          if (!c.ok && c.status !== 422) throw new Error('ramo ' + c.status);
+        }
+      }
+    }
+    const body = { message: 'Accessi: ' + G.totale, branch: GH_BRANCH, content: Buffer.from(JSON.stringify(G, null, 1)).toString('base64') };
+    if (ghSha) body.sha = ghSha;
+    const w = await ghApi('/contents/' + GH_PATH, { method: 'PUT', body: JSON.stringify(body) });
+    const j = await w.json(); if (!w.ok) { if (w.status === 409 || w.status === 422) ghSha = null; throw new Error(w.status + ' ' + (j.message || '')); }
+    ghSha = j.content.sha; ghErr = '';
+  } catch (e) { ghDirty = true; ghErr = 'salva: ' + e.message; console.log('github', ghErr); }
+  ghBusy = false;
+}
+function ghNew() { G.totale++; G.accessi.push({ n: G.totale, utente: 'anonimo', orario: new Date().toISOString() }); ghDirty = true; }
+
 /* ---------- registrazione eventi ---------- */
 function user(uid, nick, prov) {
   let u = S.users[uid];
   if (!u) {
     if (Object.keys(S.users).length >= MAXUSERS) return null;
+    ghNew();
     u = S.users[uid] = { n: nick, p: prov, first: Date.now(), last: Date.now(), logins: 0, plays: 0, coop: 0, coopSec: 0, days: 0, ld: '' };
   }
   if (nick) u.n = nick; if (prov) u.p = prov; u.last = Date.now();
@@ -111,7 +152,7 @@ function html() {
   const us = Object.entries(S.users).sort((a, b) => b[1].last - a[1].last);
   const ds = Object.entries(S.days).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 30);
   return '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Storico Tiny World</title><style>body{font:14px system-ui;background:#120c06;color:#f3e3c3;margin:0;padding:14px}h1,h2{color:#fbbf24}table{border-collapse:collapse;width:100%;margin:8px 0 22px}td,th{border-bottom:1px solid #4a3416;padding:5px 8px;text-align:left}th{color:#fbbf24}.s{color:#9aa}</style>' +
-    '<h1>📜 Storico Tiny World</h1><p class="s">Utenti: ' + us.length + ' · online ora nel mondo: ' + online.size + ' · salvataggio: ' + (useDrive() ? 'Google Drive' : 'file locale (si azzera ai riavvii)') + ' · ultimo salvataggio ' + fmt(lastSave) + (lastErr ? ' · <b style="color:#f87171">errore ' + esc(lastErr) + '</b>' : '') + '</p>' +
+    '<h1>📜 Storico Tiny World</h1><p class="s">Utenti: ' + us.length + ' · online ora nel mondo: ' + online.size + ' · salvataggio: ' + (useDrive() ? 'Google Drive' : 'file locale (si azzera ai riavvii)') + ' · ultimo salvataggio ' + fmt(lastSave) + (GH_TOKEN ? ' · GitHub: ' + G.totale + ' unici' + (ghErr ? ' <b style="color:#f87171">errore ' + esc(ghErr) + '</b>' : '') : '') + (lastErr ? ' · <b style="color:#f87171">errore ' + esc(lastErr) + '</b>' : '') + '</p>' +
     '<h2>Giorni</h2><table><tr><th>Data</th><th>Utenti diversi</th><th>Accessi</th><th>Partite</th><th>Ingressi coop</th><th>Picco online</th></tr>' + ds.map(([d, x]) => '<tr><td>' + d + '</td><td>' + x.u.length + '</td><td>' + x.logins + '</td><td>' + x.plays + '</td><td>' + x.coop + '</td><td>' + x.peak + '</td></tr>').join('') + '</table>' +
     '<h2>Utenti</h2><table><tr><th>Nickname</th><th>Account</th><th>Primo accesso</th><th>Ultimo</th><th>Giorni</th><th>Accessi</th><th>Partite</th><th>Coop</th><th>Tempo coop</th></tr>' + us.map(([id, u]) => '<tr><td>' + esc(u.n) + '</td><td>' + esc(u.p) + '</td><td>' + fmt(u.first) + '</td><td>' + fmt(u.last) + '</td><td>' + u.days + '</td><td>' + u.logins + '</td><td>' + u.plays + '</td><td>' + u.coop + '</td><td>' + dur(u.coopSec) + '</td></tr>').join('') + '</table>' +
     '<h2>Ultimi eventi</h2><table>' + S.recent.slice(-60).reverse().map((e) => '<tr><td>' + fmt(e.t) + '</td><td>' + esc(e.e) + '</td><td>' + esc(e.n || '') + '</td><td>' + esc(e.m || (e.s != null ? dur(e.s) : '')) + '</td></tr>').join('') + '</table>';
@@ -137,7 +178,8 @@ function handle(req, res, url, q) {
 }
 function start() {
   load().then(() => { setInterval(() => flush(), 60000).unref(); });
-  const bye = () => { flush(true).finally(() => process.exit(0)); setTimeout(() => process.exit(0), 4000).unref(); };
+  ghLoad().then(() => { setInterval(ghFlush, 120000).unref(); });
+  const bye = () => { Promise.all([flush(true), ghFlush()]).finally(() => process.exit(0)); setTimeout(() => process.exit(0), 4000).unref(); };
   process.on('SIGTERM', bye); process.on('SIGINT', bye);
 }
-module.exports = { start, handle, track, coopIn, coopOut, flush, _state: () => S };
+module.exports = { start, handle, track, coopIn, coopOut, flush, ghFlush, ghLoad, _state: () => S };

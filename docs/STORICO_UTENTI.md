@@ -19,3 +19,13 @@ Senza queste variabili il server salva su un file locale che **si azzera a ogni 
 
 ## Privacy
 Avvisa gli utenti (es. nella schermata di accesso) che registri nickname e statistiche d'uso. Per cancellare i dati di un utente modifica il file JSON su Drive.
+
+## Contatore pubblico su GitHub (facoltativo)
+Per ogni **nuovo utente unico** il server aggiunge una riga `{ n, utente: "anonimo", orario }` e aumenta `totale` nel file `storico/accessi.json` del repository, sul ramo **`stats`** (non su `main`, così non fa ripartire Render né ripubblicare Pages). Il ramo viene creato da solo. Il file è pubblico se il repository è pubblico: contiene solo numero progressivo e orario (UTC).
+
+Attivazione:
+1. GitHub → Settings (del tuo profilo) → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token: repository solo `tinyworld`, permesso **Contents: Read and write**, scadenza a scelta.
+2. Render → Environment: `GITHUB_TOKEN` = il token. (Facoltativi: `GITHUB_REPO`, `GITHUB_BRANCH`, `GITHUB_PATH`.)
+3. Il file si aggiorna al massimo ogni 2 minuti e allo spegnimento del server.
+
+Nota: "unico" è deciso dal server con l'ID anonimo; per non ricontare tutti dopo ogni riavvio di Render serve anche il salvataggio su Google Drive qui sopra (il totale però riparte dal valore già scritto su GitHub).
