@@ -693,3 +693,9 @@ Segmenti di default a 3 (2 su telefono) in creatore/battaglia (prima 1: tronco e
 - 3 missioni al giorno (scelte da data, uguali per tutti, difficoltà in base all'oro): mostri, forzieri, risorse, mostri di notte, elite, vendite, cripte, arena. Ricompense 100-220🪙 più bonus +400🪙 se si completano tutte e 3; si rinnovano a mezzanotte (ora locale). Si contano i progressi rispetto all'inizio della giornata (`Q.dly`, salvato col mondo e quindi anche su Drive). Mostrate in cima al Diario 📖.
 - Verificato in locale: assegnazione, conteggio, ricompense e bonus (simulando i contatori), schermata del Diario su telefono. Non verificato: completamento giocando davvero, cambio di giorno a mezzanotte.
 - I suggerimenti 💡 non compaiono sopra i modali del mondo.
+
+## Prestazioni (FPS)
+- Misure in locale (GPU software, quindi solo indicative): il mondo fa ~65-80 draw call e ~30k triangoli per frame; il tempo JavaScript è basso (~3% del profilo, quasi tutto `updateMatrixWorld`), il resto è rendering → il collo di bottiglia è la GPU/risoluzione, non la logica.
+- Mondo: la risoluzione adattiva esisteva ma scattava solo sotto ~30 FPS (media >34 ms). Ora riduce sopra 24 ms (<~42 FPS) e rialza sotto 16,5 ms.
+- Battaglia: aggiunta risoluzione adattiva in `mini3d.js` (fattore 0,55-1 sul pixel ratio, stessi limiti), prima fissa a 2×. In prova software gli FPS di battaglia sono passati da ~33 a ~53.
+- `fpsmeter.js`: contatore FPS con F3 (PC) o 5 tocchi rapidi nell'angolo in alto a sinistra (telefono): mostra FPS, qualità e risoluzione del canvas. Non verificato su GPU reali.

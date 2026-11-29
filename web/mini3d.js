@@ -79,9 +79,11 @@
       makeTex(src) { let c = src; const w = src.width, h = src.height, p2 = (n) => (n & (n - 1)) === 0; if (!p2(w) || !p2(h)) { c = document.createElement('canvas'); c.width = c.height = 512; c.getContext('2d').drawImage(src, 0, 0, 512, 512); }
         const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT); return t; },
-      resize() { const d = Math.min(window.devicePixelRatio || 1, 2), w = Math.floor(canvas.clientWidth * d), h = Math.floor(canvas.clientHeight * d); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } gl.viewport(0, 0, canvas.width, canvas.height); },
+      resize() { const d = Math.min(window.devicePixelRatio || 1, 2) * (R._q || 1), w = Math.floor(canvas.clientWidth * d), h = Math.floor(canvas.clientHeight * d); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } gl.viewport(0, 0, canvas.width, canvas.height); },
       begin(time, arenaRadius) {
-        t0 = time || 0; arenaR = arenaRadius || 16; R.resize(); queue = [];
+        t0 = time || 0; arenaR = arenaRadius || 16;
+        { const now = performance.now(); if (R._pb) { const fr = now - R._pb; if (fr < 400) { R._e = R._e ? R._e * .94 + fr * .06 : fr; if (now - (R._pq || 0) > 2000) { R._pq = now; if (R._e > 24 && (R._q || 1) > .55) { R._q = Math.max(.55, (R._q || 1) * .85); R._e = null; } else if (R._e < 16.5 && (R._q || 1) < 1) { R._q = Math.min(1, (R._q || 1) * 1.15); R._e = null; } } } else R._e = null; } R._pb = now; window.__dbaQ = R._q || 1; }
+        R.resize(); queue = [];
         gl.clearColor(fog[0], fog[1], fog[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
         const cp = Math.cos(cam.pitch);
         eye = [cam.target[0] + Math.sin(cam.yaw) * cp * cam.dist, cam.target[1] + Math.sin(cam.pitch) * cam.dist, cam.target[2] + Math.cos(cam.yaw) * cp * cam.dist];
