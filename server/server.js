@@ -87,13 +87,32 @@ function fightLeave(p, drop) {
   if (!f.parts.size) fightClose(f);
 }
 function fightInput(f, m) { const k = f.tick + FD; f.parts.forEach((id) => { const q = players.get(id); if (q) send(q.ws, { t: 'i', k, u: m.u, a: m.a, i: m.i | 0 }); }); }
+/* ---------- party a inviti (max 4): i membri vengono chiamati in battaglia anche se lontani ---------- */
+const PARTY_MAX = 4;
+function partySync(P) { const m = [...P.members].map((id) => players.get(id)).filter(Boolean); P.members = new Set(m.map((q) => q.id)); m.forEach((q) => { q.party = P; send(q.ws, { t: 'pst', m: m.map((x) => ({ id: x.id, name: String(x.name || 'Giocatore').slice(0, 20) })) }); }); if (m.length < 2) { m.forEach((q) => { q.party = null; send(q.ws, { t: 'pst', m: [] }); }); } }
+function partyLeave(me) { const P = me.party; if (!P) return; me.party = null; P.members.delete(me.id); send(me.ws, { t: 'pst', m: [] }); partySync(P); }
+function partyInvite(me, m) {
+  const to = players.get(m.to | 0); if (!to || to === me || to.party === me.party && me.party) return;
+  if (me.party && me.party.members.size >= PARTY_MAX) { send(me.ws, { t: 'pmsg', s: 'Il gruppo è pieno (max ' + PARTY_MAX + ').' }); return; }
+  if (to.party) { send(me.ws, { t: 'pmsg', s: (to.name || 'Il giocatore') + ' è già in un gruppo.' }); return; }
+  to.pinv = to.pinv || {}; to.pinv[me.id] = Date.now();
+  send(to.ws, { t: 'pq', from: me.id, name: String(me.name || 'Giocatore').slice(0, 20) });
+  send(me.ws, { t: 'pmsg', s: 'Invito inviato a ' + (to.name || 'giocatore') + '.' });
+}
+function partyAccept(me, m) {
+  const from = players.get(m.from | 0), at = me.pinv && me.pinv[m.from | 0]; if (!from || !at || Date.now() - at > 60000) { send(me.ws, { t: 'pmsg', s: 'Invito scaduto.' }); return; }
+  delete me.pinv[m.from | 0]; if (me.party) return;
+  let P = from.party; if (!P) { P = { members: new Set([from.id]) }; from.party = P; }
+  if (P.members.size >= PARTY_MAX) { send(me.ws, { t: 'pmsg', s: 'Il gruppo è pieno.' }); return; }
+  P.members.add(me.id); me.party = P; partySync(P);
+}
 function wreq(me, m) {
   // se un vicino ha già chiesto una battaglia e mi ha invitato (wq), la mia richiesta vale come adesione: non rispondo wdeny
   let invited = false; players.forEach((r) => { const p = r.pend; if (p && p.cands.indexOf(me) >= 0) { invited = true; if (!p.got[me.id]) wback(me, { f: p.f, hero: m.hero }); } });
   if (invited) return;
   const now = Date.now(), bj = m.boss && typeof m.boss === 'object' ? m.boss : null, hero = heroOk(m.hero);
   if (!bj || !hero || me.fight || me.pend || now - me.ts > 6000 || fights.size >= 40) { send(me.ws, { t: 'wdeny' }); return; }
-  const cands = []; players.forEach((q) => { if (q !== me && !q.fight && !q.pend && now - q.ts < 6000 && Math.hypot(q.x - me.x, q.z - me.z) <= FR) cands.push(q); });
+  const cands = []; players.forEach((q) => { if (q !== me && !q.fight && !q.pend && now - q.ts < 6000 && (Math.hypot(q.x - me.x, q.z - me.z) <= FR || (me.party && q.party === me.party))) cands.push(q); });
   if (!cands.length) { send(me.ws, { t: 'wdeny' }); return; }
   const fid = nextFight++;
   me.pend = { f: fid, cands, got: {}, boss: bj, hero, Hs: Array.isArray(m.Hs) ? m.Hs : [], ei: m.ei | 0, t: setTimeout(() => fightBegin(me), 1500) };
@@ -174,6 +193,9 @@ wss.on('connection', (ws) => {
       const f = me.fight; if (f && typeof m.u === 'string' && f.owners[m.u] === me.id && ['cast', 'ult', 'dodge'].indexOf(m.a) >= 0) fightInput(f, m);
     } else if (m.t === 'wfe') {
       fightLeave(me, false);
+    } else if (m.t === 'pinv') { partyInvite(me, m);
+    } else if (m.t === 'pacc') { partyAccept(me, m);
+    } else if (m.t === 'plv') { partyLeave(me);
     } else if (m.t === 'wjb') {
       lobbyJoin(me, m);
     } else if (m.t === 'wlb') {
@@ -181,7 +203,7 @@ wss.on('connection', (ws) => {
     }
   });
   ws.on('close', (code) => {
-    if (me && players.get(me.id) === me) { lobbyLeave(me.id); fightLeave(me, true); clearTimeout(me.pend && me.pend.t); me.pend = null; players.delete(me.id); try { history.coopOut(me.id); } catch (e) { /* ignora */ } broadcast({ t: 'wl', i: me.id }); log('esce', me.id, me.name, '(' + players.size + ')', 'codice', code, 'connesso', Math.round((Date.now() - me.joined) / 1000) + 's', 'silenzio', Math.round((Date.now() - me.seen) / 1000) + 's'); }
+    if (me && players.get(me.id) === me) { partyLeave(me); lobbyLeave(me.id); fightLeave(me, true); clearTimeout(me.pend && me.pend.t); me.pend = null; players.delete(me.id); try { history.coopOut(me.id); } catch (e) { /* ignora */ } broadcast({ t: 'wl', i: me.id }); log('esce', me.id, me.name, '(' + players.size + ')', 'codice', code, 'connesso', Math.round((Date.now() - me.joined) / 1000) + 's', 'silenzio', Math.round((Date.now() - me.seen) / 1000) + 's'); }
   });
   ws.on('error', () => {});
 });

@@ -711,3 +711,8 @@ Segmenti di default a 3 (2 su telefono) in creatore/battaglia (prima 1: tronco e
 - Difficoltà adattabile: il boss parte da quello del mini-boss più vicino al livello medio del gruppo +3 (×1,5 vita, ×1,15 attacco); il server scala la vita per eroi/4 e l'attacco di metà di quel fattore (`fct = max(1, eroi/4)`). Ricompensa scalata in base ai partecipanti.
 - Variabili d'ambiente (solo test/regolazione): `WB_TIMES`, `WB_MIN`, `WB_GATHER_S`, `WB_TEST=1` (evento sempre attivo), `WB_EASY=1` (boss debole).
 - Verificato in locale con 2 client: banner su telefono, sala d'attesa, partenza insieme, scalatura ×2, ricompensa. Non verificato: bilanciamento con gruppi/equipaggiamento reali, 3+ giocatori, orari reali su Render.
+
+## Party a inviti
+- Dal pannello 👥 online: "Invita" accanto a un giocatore → l'altro vede "ti invita nel gruppo" con Accetta/No (scade dopo 60 s). Max 4 membri; "Esci" nel pannello abbandona il gruppo; chi si disconnette esce da solo.
+- Quando un membro attacca un nemico, il server chiama in battaglia anche gli altri membri del gruppo, anche lontani (oltre ai giocatori entro 90 unità). Server: `pinv/pacc/plv` → `pq/pst/pmsg`.
+- Verificato in locale con 2 browser: invito, accettazione, battaglia partita per entrambi con ~420 unità di distanza, uscita dal gruppo. Non verificato: 3-4 membri, telefono, Render.

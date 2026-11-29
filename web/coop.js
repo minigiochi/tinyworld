@@ -142,6 +142,9 @@
       else if (m.t === 'wh') { if (m.hero && W.on) setHero(m.i, m.hero); }
       else if (m.t === 'wstart') worldStart(m);
       else if (m.t === 'wj') { if (W.on && m.p) W.pl[m.p.i] = m.p; }
+      else if (m.t === 'pst') { W.party = m.m && m.m.length > 1 ? m.m : null; PAN && (PAN._k = null); panelUpdate(); if (W.party) note('👥 Gruppo: ' + W.party.map(function (x) { return x.name; }).join(', ')); }
+      else if (m.t === 'pq') { partyAsk(m); }
+      else if (m.t === 'pmsg') { note(m.s); }
       else if (m.t === 'wall') { W.all = m.p; W.nAll = m.n; if (m.wb) { W.wbi = m.wb; W.wbT = performance.now(); } panelUpdate(); wbUpdate(); }
       else if (m.t === 'wre') { if (W.on) { W.me = m.you; W.pl = {}; m.players.forEach(function (p) { W.pl[p.i] = p; }); W.rem = {}; worldClear(); W.snapH = null; note('✔ Riconnesso al server'); } }
       else if (m.t === 'wl') { delete W.rem[m.i]; delete W.pl[m.i]; dropAv(m.i); }
@@ -476,7 +479,7 @@
     if (!PAN) {
       PAN = document.createElement('div'); PAN.id = 'dbaPlayers';
       PAN.style.cssText = 'position:fixed;left:62px;top:calc(env(safe-area-inset-top,0px) + 112px);z-index:20001;font:600 12px system-ui,sans-serif;color:#fde68a;max-width:240px';
-      PAN.addEventListener('click', function (e) { var b = e.target.closest('button[data-go]'); if (b) { var p = (W.all || []).filter(function (r) { return r[0] === +b.dataset.go; })[0]; if (p && window.__owW) { try { window.__owW.push(p[1] + 5, p[2] + 5); } catch (x) {} } panOpen = false; PAN._k = null; panelUpdate(); } else if (e.target.closest('[data-tg]')) { panOpen = !panOpen; PAN._k = null; panelUpdate(); } });
+      PAN.addEventListener('click', function (e) { var iv = e.target.closest('button[data-inv]'); if (iv) { psend({ t: 'pinv', to: +iv.dataset.inv }); return; } if (e.target.closest('button[data-plv]')) { psend({ t: 'plv' }); return; } var b = e.target.closest('button[data-go]'); if (b) { var p = (W.all || []).filter(function (r) { return r[0] === +b.dataset.go; })[0]; if (p && window.__owW) { try { window.__owW.push(p[1] + 5, p[2] + 5); } catch (x) {} } panOpen = false; PAN._k = null; panelUpdate(); } else if (e.target.closest('[data-tg]')) { panOpen = !panOpen; PAN._k = null; panelUpdate(); } });
     }
     if (PAN.parentNode !== host) host.appendChild(PAN);
     var me = window.__dbaWAPI && window.__dbaWAPI.me, n = (W.all || []).length, h = '<button data-tg="1" style="padding:6px 10px;border-radius:14px;border:1px solid rgba(251,191,36,.6);background:rgba(10,8,18,.8);color:#fde68a;font:inherit">👥 ' + Math.max(n, W.nAll || 0) + ' online</button>';
@@ -484,15 +487,24 @@
       h += '<div style="margin-top:6px;padding:8px;border-radius:12px;background:rgba(10,8,18,.9);border:1px solid #334155">';
       (W.all || []).forEach(function (r) {
         var isMe = r[0] === W.me, nm = (W.pl[r[0]] && W.pl[r[0]].name) || 'Giocatore', d = me ? Math.round(Math.hypot(r[1] - me.x, r[2] - me.z)) : 0;
-        h += '<div style="display:flex;align-items:center;gap:6px;margin:4px 0"><span style="flex:1;font-weight:' + (isMe ? '800' : '600') + '">' + E(nm) + (isMe ? ' (tu)' : '') + '</span>' + (isMe ? '' : '<span data-d="' + r[0] + '" style="font-weight:400;color:#94a3b8">' + d + ' m</span><button data-go="' + r[0] + '" style="padding:3px 8px;border-radius:10px;border:1px solid #475569;background:none;color:#cbd5e1;font:inherit">Vai</button>') + '</div>';
+        h += '<div style="display:flex;align-items:center;gap:6px;margin:4px 0"><span style="flex:1;font-weight:' + (isMe ? '800' : '600') + '">' + E(nm) + (isMe ? ' (tu)' : '') + '</span>' + (isMe ? '' : '<span data-d="' + r[0] + '" style="font-weight:400;color:#94a3b8">' + d + ' m</span><button data-go="' + r[0] + '" style="padding:3px 8px;border-radius:10px;border:1px solid #475569;background:none;color:#cbd5e1;font:inherit">Vai</button><button data-inv="' + r[0] + '" style="padding:3px 8px;border-radius:10px;border:1px solid #475569;background:none;color:#86efac;font:inherit">' + (W.party && W.party.some(function (x) { return x.id === r[0]; }) ? '✔' : 'Invita') + '</button>') + '</div>';
       });
+      if (W.party) h += '<div style="margin-top:6px;padding-top:6px;border-top:1px solid #334155">👥 Gruppo: ' + W.party.map(function (x) { return E(x.name); }).join(', ') + ' <button data-plv="1" style="margin-left:6px;padding:3px 8px;border-radius:10px;border:1px solid #475569;background:none;color:#fca5a5;font:inherit">Esci</button></div>';
       h += '</div>';
     }
-    var key = n + '|' + (W.nAll || 0) + '|' + panOpen + '|' + (W.all || []).map(function (r) { return r[0] + ':' + ((W.pl[r[0]] && W.pl[r[0]].name) || ''); }).join(',');
+    var key = (W.party ? W.party.map(function (x) { return x.id; }).join('.') : '') + '#' + n + '|' + (W.nAll || 0) + '|' + panOpen + '|' + (W.all || []).map(function (r) { return r[0] + ':' + ((W.pl[r[0]] && W.pl[r[0]].name) || ''); }).join(',');
     if (PAN._k !== key) { PAN._k = key; PAN.innerHTML = h; }
     else if (panOpen) (W.all || []).forEach(function (r) { var sp = PAN.querySelector('span[data-d="' + r[0] + '"]'); if (sp && me) sp.textContent = Math.round(Math.hypot(r[1] - me.x, r[2] - me.z)) + ' m'; });
   }
 
+  function psend(o) { try { if (C.peers[0]) C.peers[0].send(o); } catch (e) {} }
+  function partyAsk(m) {
+    var host = document.fullscreenElement || document.body, d = document.createElement('div');
+    d.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 96px);transform:translateX(-50%);z-index:2147483000;max-width:92vw;padding:8px 12px;border-radius:14px;border:2px solid #fbbf24;background:rgba(30,20,10,.95);color:#fde68a;font:700 13px system-ui,sans-serif;display:flex;gap:8px;align-items:center';
+    d.innerHTML = '<span>👥 ' + E(m.name) + ' ti invita nel gruppo</span><button data-y="1" style="padding:4px 10px;border-radius:10px;border:0;background:#16a34a;color:#fff;font:inherit">Accetta</button><button data-n="1" style="padding:4px 10px;border-radius:10px;border:0;background:#475569;color:#fff;font:inherit">No</button>';
+    d.addEventListener('click', function (e) { if (e.target.closest('[data-y]')) psend({ t: 'pacc', from: m.from }); if (e.target.closest('button')) d.remove(); });
+    host.appendChild(d); setTimeout(function () { d.remove(); }, 60000);
+  }
   function worldHostStart() {
     var pl = [];
     C.players.forEach(function (p, i) { if (p && p.hero) pl.push({ i: i, name: p.name, hero: p.hero }); });
