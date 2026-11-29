@@ -138,6 +138,7 @@
       else if (m.t === 'lobby') { C.players = m.v.players; C.cfg = m.v.cfg; render(); }
       else if (m.t === 'start') { if (m.w) worldFightBegin(m); else begin(m); }
       else if (m.t === 'wdeny') { worldFightDeny(); }
+      else if (m.t === 'wq') { if (SRV && W.on && !W.fight && !C.on && C.peers[0]) { try { C.peers[0].send({ t: 'wb', f: m.f, hero: JSON.parse(JSON.stringify(buildMyHero(C.picked))) }); } catch (e) {} } }
       else if (m.t === 'wh') { if (m.hero && W.on) setHero(m.i, m.hero); }
       else if (m.t === 'wstart') worldStart(m);
       else if (m.t === 'wj') { if (W.on && m.p) W.pl[m.p.i] = m.p; }
@@ -562,13 +563,14 @@
     if (window.__dbaFH) return; window.__dbaFH = 1; var orig = window.runBattle;
     window.runBattle = function (b, Hs, cb) {
       if (W.auto) { var au = W.auto; W.auto = null; return setTimeout(function () { au(Hs, cb); }, 30); }
-      if (!W.on || W.fight) return orig(b, Hs, cb);
+      if (W.on && W.fight) return;   // battaglia condivisa già in corso: un secondo avvio non deve sostituirla con una locale
+      if (!W.on) return orig(b, Hs, cb);
       var ent = (window.__dbaEnts || []).indexOf((window.__dbaEnts || []).filter(function (x) { return x.bo === b; })[0]);
       W.pend = { b: b, Hs: Hs, cb: cb, orig: orig, ei: ent };
       var bj; try { bj = JSON.parse(JSON.stringify(b)); } catch (e) { bj = null; }
       if (!bj) return worldFightDeny();
       var hs = JSON.parse(JSON.stringify(Hs));
-      if (C.role === 'host') worldFightReq(0, { boss: bj, Hs: hs, ei: ent }); else if (C.peers[0]) C.peers[0].send({ t: 'wreq', boss: bj, Hs: hs, ei: ent }); else return worldFightDeny();
+      if (C.role === 'host') worldFightReq(0, { boss: bj, Hs: hs, ei: ent }); else if (C.peers[0]) C.peers[0].send({ t: 'wreq', boss: bj, Hs: hs, ei: ent, hero: SRV ? JSON.parse(JSON.stringify(buildMyHero(C.picked))) : undefined }); else return worldFightDeny();
       clearTimeout(W.pt); W.pt = setTimeout(function () { if (W.pend) worldFightDeny(); }, 4000);
     };
   }
@@ -590,7 +592,7 @@
     worldFightBegin(Object.assign({ you: 0 }, msg));
   }
   function worldFightBegin(m) {
-    var A = window.__dbaWAPI; W.fight = true; W.ei = m.ei; W.isReq = (m.req === m.you) && !!W.pend; if (W.isReq) { W.cb = W.pend; W.pend = null; clearTimeout(W.pt); } else W.cb = null;
+    var A = window.__dbaWAPI; W.fight = true; W.ei = m.ei; W.isReq = (m.req === m.you) && !!W.pend; if (W.isReq) { W.cb = W.pend; W.pend = null; clearTimeout(W.pt); } else { W.cb = null; if (W.pend) { W.pend = null; clearTimeout(W.pt); } }
     worldClear(); try { A && A.susp(); } catch (e) {} var ov = $('dbaDG'); if (ov) ov.style.display = 'none';
     begin(m);
   }
@@ -610,6 +612,7 @@
   }
   function worldFightEnd() {
     var e = eng, out = e ? e.outcome : 'defeat', me = C.me, cb = W.cb, ei = W.ei, fac = C.used[C.myId] ? 1 : .3;
+    try { if (SRV && C.peers[0]) C.peers[0].send({ t: 'wfe' }); } catch (x) {}
     W.fight = false; W.cb = null; C.on = false; C.over = false;
     window.__dbaCoop = null; window.__dbaCtlSet = null; window.__dbaCtl = { on: false }; battleCb = null; eng = null; fx = [];
     var b = $('dbaCoopBar'); if (b) b.remove(); var cs = $('ctlsel'); if (cs) cs.style.display = ''; var sp = $('sp'); if (sp) sp.disabled = false;
@@ -627,6 +630,6 @@
   }
   window.__dbaWorldMP = W;
   window.DBA_COOP = open; window.DBA_COOPWORLD = 1;
-  window.__dbaCoopState = C;           // utile per prove automatiche
+  window.__dbaCoopEng = function () { return eng; }; window.__dbaCoopState = C;           // utile per prove automatiche
   if (/[?&]coop=1/.test(location.search)) setTimeout(open, 1500);
 })();

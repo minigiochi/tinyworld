@@ -51,6 +51,53 @@ const server = http.createServer((req, res) => {
   });
 });
 
+
+/* ---------- battaglie condivise (il server fa da orologio e da smistatore di ingressi; la simulazione resta nei client) ---------- */
+const FR = 90, FD = 6, FIGHT_MAX_MS = 8 * 60 * 1000;
+const fights = new Map();   // id -> { id, parts:Set<id>, owners, tick, timer, t0 }
+let nextFight = 1;
+const heroOk = (h) => { if (!h || typeof h !== 'object' || typeof h.id !== 'string' || !(+h.maxHp > 0)) return null; let s; try { s = JSON.stringify(h); } catch (e) { return null; } return s.length > 40000 ? null : JSON.parse(s); };
+function fightBegin(req) {
+  const rp = req.pend; req.pend = null; if (!rp) return; clearTimeout(rp.t);
+  const parts = [req].concat(rp.cands.filter((c) => rp.got[c.id] && players.get(c.id) === c && !c.fight && !c.pend));
+  if (req.fight || players.get(req.id) !== req || parts.length < 2) { send(req.ws, { t: 'wdeny' }); return; }
+  const heroes = [], owners = {}, used = {};
+  parts.forEach((p) => { const src = p === req ? rp.hero : rp.got[p.id]; const h = JSON.parse(JSON.stringify(src)); used[h.id] = 1; h.appId = h.id; h.id = 'p' + p.id + '_' + h.id; heroes.push(h); owners[h.id] = p.id; });
+  (rp.Hs || []).slice(0, 8).forEach((h0) => { if (heroes.length >= Math.max(4, parts.length) || !h0 || used[h0.id]) return; const h = heroOk(h0); if (!h) return; h.appId = h.id; h.id = 'a' + heroes.length + '_' + h.id; heroes.push(h); });
+  const f = { id: nextFight++, parts: new Set(parts.map((p) => p.id)), owners, tick: 0, t0: Date.now() };
+  const msg = { t: 'start', w: 1, req: req.id, seed: (Math.random() * 2147483647) | 0, cfg: {}, boss: rp.boss, ei: rp.ei, heroes, owners };
+  parts.forEach((p) => { p.fight = f; send(p.ws, Object.assign({ you: p.id }, msg)); });
+  f.timer = setInterval(() => {
+    f.tick++;
+    if (f.tick % 2 === 0) f.parts.forEach((id) => { const p = players.get(id); if (p) send(p.ws, { t: 'h', k: f.tick }); });
+    if (!f.parts.size || Date.now() - f.t0 > FIGHT_MAX_MS) fightClose(f);
+  }, 50);
+  fights.set(f.id, f); log('battaglia condivisa', f.id, parts.map((p) => p.name).join('+'));
+}
+function fightClose(f) { clearInterval(f.timer); fights.delete(f.id); f.parts.forEach((id) => { const p = players.get(id); if (p && p.fight === f) p.fight = null; }); f.parts.clear(); }
+function fightLeave(p, drop) {
+  const f = p.fight; if (!f) return; p.fight = null; f.parts.delete(p.id);
+  if (drop) Object.keys(f.owners).forEach((hid) => { if (f.owners[hid] === p.id) fightInput(f, { u: hid, a: 'drop' }); });
+  if (!f.parts.size) fightClose(f);
+}
+function fightInput(f, m) { const k = f.tick + FD; f.parts.forEach((id) => { const q = players.get(id); if (q) send(q.ws, { t: 'i', k, u: m.u, a: m.a, i: m.i | 0 }); }); }
+function wreq(me, m) {
+  // se un vicino ha già chiesto una battaglia e mi ha invitato (wq), la mia richiesta vale come adesione: non rispondo wdeny
+  let invited = false; players.forEach((r) => { const p = r.pend; if (p && p.cands.indexOf(me) >= 0) { invited = true; if (!p.got[me.id]) wback(me, { f: p.f, hero: m.hero }); } });
+  if (invited) return;
+  const now = Date.now(), bj = m.boss && typeof m.boss === 'object' ? m.boss : null, hero = heroOk(m.hero);
+  if (!bj || !hero || me.fight || me.pend || now - me.ts > 6000 || fights.size >= 40) { send(me.ws, { t: 'wdeny' }); return; }
+  const cands = []; players.forEach((q) => { if (q !== me && !q.fight && !q.pend && now - q.ts < 6000 && Math.hypot(q.x - me.x, q.z - me.z) <= FR) cands.push(q); });
+  if (!cands.length) { send(me.ws, { t: 'wdeny' }); return; }
+  const fid = nextFight++;
+  me.pend = { f: fid, cands, got: {}, boss: bj, hero, Hs: Array.isArray(m.Hs) ? m.Hs : [], ei: m.ei | 0, t: setTimeout(() => fightBegin(me), 1500) };
+  cands.forEach((q) => send(q.ws, { t: 'wq', f: fid }));
+}
+function wback(me, m) {
+  const h = heroOk(m.hero); if (!h) return;
+  players.forEach((r) => { const p = r.pend; if (p && p.f === m.f && p.cands.indexOf(me) >= 0 && !p.got[me.id]) { p.got[me.id] = h; if (p.cands.every((c) => p.got[c.id])) fightBegin(r); } });
+}
+
 /* ---------- WebSocket ---------- */
 const wss = new WebSocketServer({ server, path: '/world', maxPayload: 64 * 1024 });
 wss.on('connection', (ws) => {
@@ -83,11 +130,17 @@ wss.on('connection', (ws) => {
       const hero = slim(m.hero); if (!hero) return;
       me.hero = hero; broadcast({ t: 'wh', i: me.id, hero }, me.id);
     } else if (m.t === 'wreq') {
-      send(ws, { t: 'wdeny' });          // il server non ospita battaglie: il client combatte in locale
+      wreq(me, m);                        // battaglia condivisa con i giocatori vicini (se nessuno: wdeny e il client combatte in locale)
+    } else if (m.t === 'wb') {
+      wback(me, m);
+    } else if (m.t === 'r') {
+      const f = me.fight; if (f && typeof m.u === 'string' && f.owners[m.u] === me.id && ['cast', 'ult', 'dodge'].indexOf(m.a) >= 0) fightInput(f, m);
+    } else if (m.t === 'wfe') {
+      fightLeave(me, false);
     }
   });
   ws.on('close', (code) => {
-    if (me && players.get(me.id) === me) { players.delete(me.id); try { history.coopOut(me.id); } catch (e) { /* ignora */ } broadcast({ t: 'wl', i: me.id }); log('esce', me.id, me.name, '(' + players.size + ')', 'codice', code, 'connesso', Math.round((Date.now() - me.joined) / 1000) + 's', 'silenzio', Math.round((Date.now() - me.seen) / 1000) + 's'); }
+    if (me && players.get(me.id) === me) { fightLeave(me, true); clearTimeout(me.pend && me.pend.t); me.pend = null; players.delete(me.id); try { history.coopOut(me.id); } catch (e) { /* ignora */ } broadcast({ t: 'wl', i: me.id }); log('esce', me.id, me.name, '(' + players.size + ')', 'codice', code, 'connesso', Math.round((Date.now() - me.joined) / 1000) + 's', 'silenzio', Math.round((Date.now() - me.seen) / 1000) + 's'); }
   });
   ws.on('error', () => {});
 });

@@ -699,3 +699,9 @@ Segmenti di default a 3 (2 su telefono) in creatore/battaglia (prima 1: tronco e
 - Mondo: la risoluzione adattiva esisteva ma scattava solo sotto ~30 FPS (media >34 ms). Ora riduce sopra 24 ms (<~42 FPS) e rialza sotto 16,5 ms.
 - Battaglia: aggiunta risoluzione adattiva in `mini3d.js` (fattore 0,55-1 sul pixel ratio, stessi limiti), prima fissa a 2×. In prova software gli FPS di battaglia sono passati da ~33 a ~53.
 - `fpsmeter.js`: contatore FPS con F3 (PC) o 5 tocchi rapidi nell'angolo in alto a sinistra (telefono): mostra FPS, qualità e risoluzione del canvas. Non verificato su GPU reali.
+
+## Battaglie condivise nel mondo online
+- Problema: il server rispondeva sempre `wdeny` alle richieste di battaglia, quindi anche due giocatori vicini allo stesso mostro combattevano ciascuno per conto proprio.
+- Ora (`server/server.js`): quando un giocatore attacca, il server cerca i giocatori vicini (≤90 unità, posizione aggiornata), chiede a ciascuno il suo eroe (`wq`/`wb`, attesa max 1,5 s), crea la battaglia e invia `start` a tutti; fa da orologio (`h` ogni 100 ms) e smista gli ingressi con ritardo di 6 passi (`r` → `i`). La simulazione resta nei client (lockstep come nel P2P). Fine battaglia: `wfe`. Chi si disconnette passa in automatico. Senza vicini: `wdeny` e battaglia locale come prima.
+- Client (`web/coop.js`): la richiesta porta l'eroe scelto; chi riceve `wq` risponde con il proprio; se anche l'altro giocatore ha avviato lo stesso scontro, la sua richiesta vale come adesione; un secondo `runBattle` durante una battaglia condivisa viene ignorato (prima avviava una battaglia locale che sostituiva quella condivisa).
+- Verificato in locale con 2 browser: partenza insieme, tick sincronizzati, vittoria, nemico morto e ricompensa per entrambi; con 1 solo giocatore combatte in locale. Non verificato: 3+ giocatori, disconnessione durante la battaglia, latenza reale su Render.
