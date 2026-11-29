@@ -142,7 +142,7 @@
       else if (m.t === 'wh') { if (m.hero && W.on) setHero(m.i, m.hero); }
       else if (m.t === 'wstart') worldStart(m);
       else if (m.t === 'wj') { if (W.on && m.p) W.pl[m.p.i] = m.p; }
-      else if (m.t === 'wall') { W.all = m.p; W.nAll = m.n; panelUpdate(); }
+      else if (m.t === 'wall') { W.all = m.p; W.nAll = m.n; if (m.wb) { W.wbi = m.wb; W.wbT = performance.now(); } panelUpdate(); wbUpdate(); }
       else if (m.t === 'wre') { if (W.on) { W.me = m.you; W.pl = {}; m.players.forEach(function (p) { W.pl[p.i] = p; }); W.rem = {}; worldClear(); W.snapH = null; note('✔ Riconnesso al server'); } }
       else if (m.t === 'wl') { delete W.rem[m.i]; delete W.pl[m.i]; dropAv(m.i); }
       else if (m.t === 'wfull' || m.t === 'werr') { srvFail(m.t === 'wfull' ? 'Il mondo è pieno (' + m.max + ' giocatori): riprova tra poco.' : (m.msg || 'Errore del server')); }
@@ -559,6 +559,30 @@
    * Chi tocca un nemico chiede all'host di avviare uno scontro coop (lockstep) con i giocatori vicini.
    * L'host deve essere tra i partecipanti (simula e fa da orologio): se è lontano o già occupato, si combatte da soli come prima. */
   var FR = 90;
+
+  /* ---------- boss del mondo: banner e iscrizione ---------- */
+  var WBE = null;
+  function fmt(ms) { var s = Math.max(0, Math.round(ms / 1000)), m = Math.floor(s / 60); return m + ':' + String(s % 60).padStart(2, '0'); }
+  function wbUpdate() {
+    var I = W.wbi, show = W.on && SRV && I && !W.fight && !C.on && (I.s === 1 || I.s === 2);
+    if (!show) { if (WBE) { WBE.remove(); WBE = null; } return; }
+    var el = Math.max(0, performance.now() - (W.wbT || 0)), host = document.fullscreenElement || document.body, txt, btn = '';
+    if (I.in) { txt = '👑 In attesa: ' + I.n + ' giocator' + (I.n === 1 ? 'e' : 'i') + ' · parte tra ' + fmt(I.ls - el); btn = 'wlb'; }
+    else if (I.s === 1) txt = '👑 Boss del mondo tra ' + fmt(I.t - el);
+    else { txt = '👑 Boss del mondo in corso! ' + (I.n ? I.n + ' in attesa · ' : '') + 'finisce tra ' + fmt(I.t - el); btn = 'wjb'; }
+    if (!WBE) { WBE = document.createElement('div'); WBE.id = 'dbaWB'; WBE.style.cssText = 'position:fixed;left:50%;top:46px;transform:translateX(-50%);z-index:2147483000;max-width:92vw;text-align:center;font:700 13px system-ui,sans-serif;color:#fde68a;background:rgba(40,16,4,.92);border:1px solid #fbbf24;border-radius:14px;padding:7px 12px;box-shadow:0 2px 12px rgba(0,0,0,.5)'; WBE.addEventListener('click', function (ev) { var b = ev.target.closest('button'); if (b) wbAct(b.dataset.a); }); }
+    if (WBE.parentNode !== host) host.appendChild(WBE);
+    var h = '<span>' + txt + '</span>' + (btn === 'wjb' ? ' <button data-a="wjb" style="margin-left:8px;font:800 13px system-ui;padding:5px 12px;border-radius:10px;border:0;background:linear-gradient(#fbbf24,#d97706);color:#2a1604;cursor:pointer">⚔️ Unisciti</button>' : btn === 'wlb' ? ' <button data-a="wlb" style="margin-left:8px;font:700 12px system-ui;padding:4px 10px;border-radius:10px;border:1px solid #fbbf24;background:transparent;color:#fde68a;cursor:pointer">Esci</button>' : '');
+    if (WBE._h !== h) { WBE.innerHTML = h; WBE._h = h; }
+  }
+  function wbAct(a) {
+    if (!C.peers || !C.peers[0]) return;
+    if (a === 'wlb') { C.peers[0].send({ t: 'wlb' }); if (W.wbi) W.wbi.in = 0; wbUpdate(); return; }
+    var boss = window.__dbaWB && window.__dbaWB.boss(); if (!boss) { note('Il boss non è ancora pronto: riprova tra un istante.'); return; }
+    try { C.peers[0].send({ t: 'wjb', hero: JSON.parse(JSON.stringify(buildMyHero(C.picked))), boss: boss, Hs: JSON.parse(JSON.stringify(window.__dbaGetParty ? window.__dbaGetParty() : [])) }); if (W.wbi) { W.wbi.in = 1; W.wbi.n = (W.wbi.n || 0) + 1; W.wbi.ls = W.wbi.n > 1 ? W.wbi.ls : 45000; W.wbT = performance.now(); } wbUpdate(); } catch (e) { console.error(e); }
+  }
+  setInterval(function () { try { wbUpdate(); } catch (e) {} }, 500);
+
   function installFightHook() {
     if (window.__dbaFH) return; window.__dbaFH = 1; var orig = window.runBattle;
     window.runBattle = function (b, Hs, cb) {
@@ -592,7 +616,7 @@
     worldFightBegin(Object.assign({ you: 0 }, msg));
   }
   function worldFightBegin(m) {
-    var A = window.__dbaWAPI; W.fight = true; W.ei = m.ei; W.isReq = (m.req === m.you) && !!W.pend; if (W.isReq) { W.cb = W.pend; W.pend = null; clearTimeout(W.pt); } else { W.cb = null; if (W.pend) { W.pend = null; clearTimeout(W.pt); } }
+    var A = window.__dbaWAPI; W.fight = true; W.ei = m.ei; W.wbf = m.wb ? { n: m.n || 0, slot: m.slot || '' } : null; W.isReq = (m.req === m.you) && !!W.pend; if (W.isReq) { W.cb = W.pend; W.pend = null; clearTimeout(W.pt); } else { W.cb = null; if (W.pend) { W.pend = null; clearTimeout(W.pt); } }
     worldClear(); try { A && A.susp(); } catch (e) {} var ov = $('dbaDG'); if (ov) ov.style.display = 'none';
     begin(m);
   }
@@ -611,7 +635,7 @@
     try { var t = document.createElement('div'); t.textContent = '🤝 Non hai usato abilità: ricompense ridotte al ' + Math.round(f * 100) + '%'; t.style.cssText = 'position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:10001;background:rgba(15,10,20,.92);color:#fde68a;padding:8px 14px;border-radius:12px;font:600 13px system-ui;pointer-events:none'; document.body.appendChild(t); setTimeout(function () { t.remove(); }, 4500); } catch (e) {}
   }
   function worldFightEnd() {
-    var e = eng, out = e ? e.outcome : 'defeat', me = C.me, cb = W.cb, ei = W.ei, fac = C.used[C.myId] ? 1 : .3;
+    var e = eng, out = e ? e.outcome : 'defeat', me = C.me, cb = W.cb, ei = W.ei, fac = C.used[C.myId] ? 1 : .3; var wbf = W.wbf; W.wbf = null;
     try { if (SRV && C.peers[0]) C.peers[0].send({ t: 'wfe' }); } catch (x) {}
     W.fight = false; W.cb = null; C.on = false; C.over = false;
     window.__dbaCoop = null; window.__dbaCtlSet = null; window.__dbaCtl = { on: false }; battleCb = null; eng = null; fx = [];
@@ -621,6 +645,7 @@
       scaled(function () { cb.cb(out, res); }, out === 'victory' ? fac : 1);
     } else {
       var ov = $('dbaDG'); if (ov) ov.style.display = ''; try { window.__dbaWAPI.res(); } catch (x) {}
+      if (wbf && window.__dbaWB) { scaled(function () { window.__dbaWB.reward(wbf.n, out === 'victory', wbf.slot); }, out === 'victory' ? fac : 1); return; }
       var ent = out === 'victory' && ei >= 0 && window.__dbaEnts && window.__dbaEnts[ei];
       if (ent && ent.alive && window.__dbaFight) {      // stesso nemico nel mio mondo (identico): applico la vittoria con le MIE ricompense
         W.auto = function (Hs, cb2) { scaled(function () { cb2('victory', Hs); }, fac); };

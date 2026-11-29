@@ -61,18 +61,24 @@ function fightBegin(req) {
   const rp = req.pend; req.pend = null; if (!rp) return; clearTimeout(rp.t);
   const parts = [req].concat(rp.cands.filter((c) => rp.got[c.id] && players.get(c.id) === c && !c.fight && !c.pend));
   if (req.fight || players.get(req.id) !== req || parts.length < 2) { send(req.ws, { t: 'wdeny' }); return; }
+  fightStart(parts, (p) => (p === req ? rp.hero : rp.got[p.id]), rp.boss, rp.Hs, { req: req.id, ei: rp.ei });
+}
+/* avvia una battaglia condivisa: parts = giocatori, heroOf(p) = eroe completo, extra = campi aggiuntivi del messaggio start */
+function fightStart(parts, heroOf, boss, Hs, extra) {
   const heroes = [], owners = {}, used = {};
-  parts.forEach((p) => { const src = p === req ? rp.hero : rp.got[p.id]; const h = JSON.parse(JSON.stringify(src)); used[h.id] = 1; h.appId = h.id; h.id = 'p' + p.id + '_' + h.id; heroes.push(h); owners[h.id] = p.id; });
-  (rp.Hs || []).slice(0, 8).forEach((h0) => { if (heroes.length >= Math.max(4, parts.length) || !h0 || used[h0.id]) return; const h = heroOk(h0); if (!h) return; h.appId = h.id; h.id = 'a' + heroes.length + '_' + h.id; heroes.push(h); });
+  parts.forEach((p) => { const h = JSON.parse(JSON.stringify(heroOf(p))); used[h.id] = 1; h.appId = h.id; h.id = 'p' + p.id + '_' + h.id; heroes.push(h); owners[h.id] = p.id; });
+  (Hs || []).slice(0, 8).forEach((h0) => { if (heroes.length >= Math.max(4, parts.length) || !h0 || used[h0.id]) return; const h = heroOk(h0); if (!h) return; h.appId = h.id; h.id = 'a' + heroes.length + '_' + h.id; heroes.push(h); });
+  if (extra && extra.wb) { const fct = Math.max(1, heroes.length / 4); boss.maxHp = Math.round(boss.maxHp * fct); boss.hp = boss.maxHp; boss.attack = Math.round(boss.attack * (1 + (fct - 1) * .5)); extra.n = parts.length; }
+  if (process.env.WB_EASY && extra && extra.wb) { boss.maxHp = 300; boss.hp = 300; boss.attack = 5; }   // solo per prove   // boss del mondo: difficoltà in base agli eroi in campo (base = 4 eroi)
   const f = { id: nextFight++, parts: new Set(parts.map((p) => p.id)), owners, tick: 0, t0: Date.now() };
-  const msg = { t: 'start', w: 1, req: req.id, seed: (Math.random() * 2147483647) | 0, cfg: {}, boss: rp.boss, ei: rp.ei, heroes, owners };
+  const msg = Object.assign({ t: 'start', w: 1, seed: (Math.random() * 2147483647) | 0, cfg: {}, boss, heroes, owners }, extra || {});
   parts.forEach((p) => { p.fight = f; send(p.ws, Object.assign({ you: p.id }, msg)); });
   f.timer = setInterval(() => {
     f.tick++;
     if (f.tick % 2 === 0) f.parts.forEach((id) => { const p = players.get(id); if (p) send(p.ws, { t: 'h', k: f.tick }); });
     if (!f.parts.size || Date.now() - f.t0 > FIGHT_MAX_MS) fightClose(f);
   }, 50);
-  fights.set(f.id, f); log('battaglia condivisa', f.id, parts.map((p) => p.name).join('+'));
+  fights.set(f.id, f); log('battaglia condivisa', f.id, extra && extra.wb ? '(boss del mondo ×' + heroes.length + ')' : '', parts.map((p) => p.name).join('+'));
 }
 function fightClose(f) { clearInterval(f.timer); fights.delete(f.id); f.parts.forEach((id) => { const p = players.get(id); if (p && p.fight === f) p.fight = null; }); f.parts.clear(); }
 function fightLeave(p, drop) {
@@ -97,6 +103,37 @@ function wback(me, m) {
   const h = heroOk(m.hero); if (!h) return;
   players.forEach((r) => { const p = r.pend; if (p && p.f === m.f && p.cands.indexOf(me) >= 0 && !p.got[me.id]) { p.got[me.id] = h; if (p.cands.every((c) => p.got[c.id])) fightBegin(r); } });
 }
+
+
+/* ---------- boss del mondo: a orari fissi (ora italiana), difficoltà in base agli eroi che partecipano ---------- */
+const WB_TIMES = (process.env.WB_TIMES || '13:00,21:00').split(',').map((x) => { const [h, m] = x.trim().split(':'); return (+h * 60 + (+m || 0)) * 60; }).filter((x) => x >= 0 && x < 86400);
+const WB_DUR = (+process.env.WB_MIN || 30) * 60000, WB_SOON = 10 * 60000, WB_GATHER = (+process.env.WB_GATHER_S || 45) * 1000, WB_TEST = process.env.WB_TEST === '1';
+const romeParts = () => { const f = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Rome', hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date()); const o = {}; f.forEach((p) => { o[p.type] = p.value; }); return { ymd: o.year + o.month + o.day, sec: (+o.hour % 24) * 3600 + +o.minute * 60 + +o.second }; };
+function wbState() {
+  if (WB_TEST) return { s: 2, slot: 'test', t: 3600000 };
+  const r = romeParts(); let best = null;
+  WB_TIMES.forEach((st) => { const d = (st - r.sec) * 1000; if (d <= 0 && -d < WB_DUR) best = { s: 2, slot: r.ymd + '-' + st, t: WB_DUR + d }; else if (!best && d > 0 && d <= WB_SOON) best = { s: 1, slot: r.ymd + '-' + st, t: d }; });
+  if (!best) { let nx = 1e12; WB_TIMES.forEach((st) => { let d = (st - r.sec) * 1000; if (d <= 0) d += 86400000; nx = Math.min(nx, d); }); best = { s: 0, slot: '', t: nx }; }
+  return best;
+}
+const lobby = { map: new Map(), timer: null, t0: 0, boss: null, Hs: [] };   // id -> hero
+function lobbyLeave(id) { lobby.map.delete(id); if (!lobby.map.size) { clearTimeout(lobby.timer); lobby.timer = null; lobby.boss = null; } }
+function lobbyJoin(me, m) {
+  const st = wbState(), hero = heroOk(m.hero);
+  if (st.s !== 2 || !hero || me.fight || me.pend || lobby.map.has(me.id)) return;
+  const bj = m.boss && typeof m.boss === 'object' && +m.boss.maxHp > 0 ? m.boss : null;
+  if (!lobby.map.size) { if (!bj) return; lobby.boss = bj; lobby.Hs = Array.isArray(m.Hs) ? m.Hs : []; lobby.t0 = Date.now(); lobby.timer = setTimeout(lobbyGo, WB_GATHER); }
+  lobby.map.set(me.id, hero);
+  if (lobby.map.size >= 8) { clearTimeout(lobby.timer); lobbyGo(); }
+}
+function lobbyGo() {
+  clearTimeout(lobby.timer); lobby.timer = null;
+  const parts = []; lobby.map.forEach((h, id) => { const p = players.get(id); if (p && !p.fight && !p.pend) parts.push(p); });
+  const heroes = new Map(lobby.map), boss = lobby.boss, Hs = lobby.Hs; lobby.map.clear(); lobby.boss = null;
+  if (!parts.length || !boss) return;
+  fightStart(parts, (p) => heroes.get(p.id), JSON.parse(JSON.stringify(boss)), Hs, { wb: 1, ei: -1, req: -1, slot: wbState().slot });
+}
+const wbInfo = () => { const st = wbState(); return { s: st.s, t: st.t, slot: st.slot, n: lobby.map.size, ls: lobby.map.size ? Math.max(0, WB_GATHER - (Date.now() - lobby.t0)) : 0 }; };
 
 /* ---------- WebSocket ---------- */
 const wss = new WebSocketServer({ server, path: '/world', maxPayload: 64 * 1024 });
@@ -137,10 +174,14 @@ wss.on('connection', (ws) => {
       const f = me.fight; if (f && typeof m.u === 'string' && f.owners[m.u] === me.id && ['cast', 'ult', 'dodge'].indexOf(m.a) >= 0) fightInput(f, m);
     } else if (m.t === 'wfe') {
       fightLeave(me, false);
+    } else if (m.t === 'wjb') {
+      lobbyJoin(me, m);
+    } else if (m.t === 'wlb') {
+      lobbyLeave(me.id);
     }
   });
   ws.on('close', (code) => {
-    if (me && players.get(me.id) === me) { fightLeave(me, true); clearTimeout(me.pend && me.pend.t); me.pend = null; players.delete(me.id); try { history.coopOut(me.id); } catch (e) { /* ignora */ } broadcast({ t: 'wl', i: me.id }); log('esce', me.id, me.name, '(' + players.size + ')', 'codice', code, 'connesso', Math.round((Date.now() - me.joined) / 1000) + 's', 'silenzio', Math.round((Date.now() - me.seen) / 1000) + 's'); }
+    if (me && players.get(me.id) === me) { lobbyLeave(me.id); fightLeave(me, true); clearTimeout(me.pend && me.pend.t); me.pend = null; players.delete(me.id); try { history.coopOut(me.id); } catch (e) { /* ignora */ } broadcast({ t: 'wl', i: me.id }); log('esce', me.id, me.name, '(' + players.size + ')', 'codice', code, 'connesso', Math.round((Date.now() - me.joined) / 1000) + 's', 'silenzio', Math.round((Date.now() - me.seen) / 1000) + 's'); }
   });
   ws.on('error', () => {});
 });
@@ -162,7 +203,7 @@ setInterval(() => {
 setInterval(() => {
   const now = Date.now(), all = [];
   players.forEach((p) => { if (p.ts) all.push([p.id, Math.round(p.x), Math.round(p.z)]); });
-  players.forEach((p) => send(p.ws, { t: 'wall', p: all, n: players.size }));
+  const wi = wbInfo(); players.forEach((p) => send(p.ws, { t: 'wall', p: all, n: players.size, wb: Object.assign({ in: lobby.map.has(p.id) ? 1 : 0 }, wi) }));
 }, 2000);
 
 /* connessioni morte */
