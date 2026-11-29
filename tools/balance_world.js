@@ -3,7 +3,7 @@ const T = +process.argv[2] || 6, NH = +process.argv[3] || 4, ELITE = process.arg
 const LD = require('../src/engine/load')(); const { createEngine, createBoss, CLASSES } = LD;
 const GEAR = process.env.GEAR || '', gearGenerate = LD.run('gearGenerate'), gearApply = LD.run('gearApply'), levelUp = LD.run('levelUpGains');
 const all = Object.keys(CLASSES), by = (a) => all.filter((k) => CLASSES[k].arch == a);
-const ZM = [1, 1.2, 1.5, 2.5, 3], ZI = [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4];
+const ZM = [1, 1.2, 1.5, 2, 3], ZI = [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4];
 function party(L, seed) {
   const order = ['tank', 'healer', 'melee', 'ranged', 'melee', 'ranged', 'tank', 'healer'].slice(0, NH);
   return order.map((a, i) => { const l = by(a), k = l[(i + seed) % l.length], c = CLASSES[k], r = { maxHp: c.maxHp, attack: c.attack, defense: c.defense, isDps: a == 'melee' || a == 'ranged', isHealer: a == 'healer', isTank: a == 'tank' }; for (let n = 1; n < L; n++) levelUp(r);
