@@ -500,8 +500,8 @@
   function psend(o) { try { if (C.peers[0]) C.peers[0].send(o); } catch (e) {} }
   function partyAsk(m) {
     var host = document.fullscreenElement || document.body, d = document.createElement('div');
-    d.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 96px);transform:translateX(-50%);z-index:2147483000;max-width:92vw;padding:8px 12px;border-radius:14px;border:2px solid #fbbf24;background:rgba(30,20,10,.95);color:#fde68a;font:700 13px system-ui,sans-serif;display:flex;gap:8px;align-items:center';
-    d.innerHTML = '<span>👥 ' + E(m.name) + ' ti invita nel gruppo</span><button data-y="1" style="padding:4px 10px;border-radius:10px;border:0;background:#16a34a;color:#fff;font:inherit">Accetta</button><button data-n="1" style="padding:4px 10px;border-radius:10px;border:0;background:#475569;color:#fff;font:inherit">No</button>';
+    d.style.cssText = 'position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 110px);transform:translateX(-50%);z-index:2147483000;width:max-content;max-width:92vw;box-sizing:border-box;padding:10px 12px;border-radius:14px;border:2px solid #fbbf24;background:rgba(30,20,10,.95);color:#fde68a;font:700 13px system-ui,sans-serif;display:flex;gap:8px;align-items:center';
+    d.innerHTML = '<span style="flex:1;min-width:0">👥 ' + E(m.name) + ' ti invita nel gruppo</span><button data-y="1" style="padding:4px 10px;border-radius:10px;border:0;background:#16a34a;color:#fff;font:inherit">Accetta</button><button data-n="1" style="padding:4px 10px;border-radius:10px;border:0;background:#475569;color:#fff;font:inherit">No</button>';
     d.addEventListener('click', function (e) { if (e.target.closest('[data-y]')) psend({ t: 'pacc', from: m.from }); if (e.target.closest('button')) d.remove(); });
     host.appendChild(d); setTimeout(function () { d.remove(); }, 60000);
   }
