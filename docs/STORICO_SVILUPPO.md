@@ -721,3 +721,8 @@ Segmenti di default a 3 (2 su telefono) in creatore/battaglia (prima 1: tronco e
 - Pulsante 💬 accanto a "👥 online": 8 frasi rapide (👋 Ciao!, ⚔️ Aiuto!, …) più testo libero (max 80 caratteri). Con un gruppo attivo compare "Solo al gruppo". I messaggi appaiono in un elenco in basso a sinistra (max 5, spariscono dopo 9 s).
 - Server (`ch` → `chm`): max 1 messaggio ogni 1,2 s per giocatore, `<>` e caratteri di controllo rimossi; il client mostra sempre testo semplice, mai HTML. Nessun filtro parolacce né moderazione, nessuna cronologia salvata.
 - Verificato in locale con 2 browser: frasi rapide, testo libero, tag HTML neutralizzati, anti-spam, aspetto su telefono (390×780). Non verificato: modalità "solo gruppo", tastiera reale del telefono.
+
+## Primi passi e riepilogo sessione (`web/session.js`)
+- Nuovi giocatori: una barra in basso "🎓 Primi passi 1/3…3/3" (muoviti → combatti → apri lo zaino); al termine +100 🪙 una sola volta (`dba_tut_done`). Chi ha già sconfitto mostri non la vede. Si nasconde in battaglia e sotto i modali.
+- Uscendo dal mondo (pulsante porta) compare "📜 Riepilogo sessione": tempo, mostri, forzieri, oro (variazione); "Resta" o "Esci". Non compare per sessioni sotto i 2 minuti senza mostri.
+- Verificato in locale (390×780): avanzamento dei 3 passi simulando movimento, uccisione e zaino, premio, riepilogo. Non verificato: avanzamento giocando davvero (combattimento e zaino veri), il flag su più dispositivi (`dba_tut_done` è locale al browser).
