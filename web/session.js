@@ -27,6 +27,37 @@
     } catch (e) {}
   }, 700);
 
+  /* tutorial della prima battaglia: evidenzia a turno gli elementi dell'interfaccia (una volta sola, con "Salta") */
+  var BT = [
+    ['.hud .pill.hp', '❤️ Qui vedi la vita del nemico. Quando arriva a zero, vinci.'],
+    ['.hud .cards', '🛡️ I tuoi eroi attaccano da soli. Tieni d’occhio vita e mana di ognuno.'],
+    ['.hud .strip', '⚡ Tocca l’icona di un eroe per usare la sua ultimate (si sblocca al livello 10).'],
+    ['.hud .lab', '🎯 Questo tasto alterna Ultimate e Provoca: con Provoca il nemico attacca l’eroe che tocchi.'],
+    ['#sp', '⏩ Qui cambi la velocità della battaglia.']
+  ], bi = -1, bcard = null, bK = null, btm = 0, hl = null;
+  function bvis(sel) { var e = document.querySelector(sel); if (!e) return null; var r = e.getBoundingClientRect(); return r.width > 4 && r.height > 4 && getComputedStyle(e).display !== 'none' ? e : null; }
+  function bclear() { if (hl) { hl.style.outline = hl.__o || ''; hl.style.outlineOffset = ''; hl = null; } }
+  function bend(mark) { clearTimeout(btm); bclear(); if (bcard) { bcard.remove(); bcard = null; } window.__dbaBTut = false; if (mark) ls('dba_btut_done', '1'); bi = -1; }
+  function bnext() {
+    clearTimeout(btm); bclear(); bi++;
+    while (bi < BT.length && !bvis(BT[bi][0])) bi++;
+    if (bi >= BT.length) { bend(true); return; }
+    var e = bvis(BT[bi][0]); hl = e; e.__o = e.style.outline; e.style.outline = '3px solid #fbbf24'; e.style.outlineOffset = '2px';
+    if (!bcard) { bcard = document.createElement('div'); bcard.style.cssText = 'position:fixed;left:50%;top:40%;transform:translateX(-50%);z-index:2147483000;width:min(88vw,320px);box-sizing:border-box;padding:10px 12px;border-radius:14px;border:2px solid #fbbf24;background:rgba(20,14,8,.95);color:#fde68a;font:700 14px system-ui,sans-serif;text-align:center'; bcard.addEventListener('click', function (ev) { if (ev.target.closest('[data-n]')) bnext(); else if (ev.target.closest('[data-x]')) bend(true); }); }
+    bcard.innerHTML = '<div style="margin-bottom:8px">' + BT[bi][1] + '</div><div style="display:flex;gap:8px;justify-content:center"><button data-x="1" style="padding:5px 12px;border-radius:10px;border:0;background:#475569;color:#fff;font:700 13px system-ui">Salta</button><button data-n="1" style="padding:5px 12px;border-radius:10px;border:0;background:#16a34a;color:#fff;font:700 13px system-ui">' + (BT.slice(bi + 1).some(function (x) { return bvis(x[0]); }) ? 'Avanti' : 'Fine') + ' (' + (bi + 1) + '/' + BT.length + ')</button></div>';
+    (document.fullscreenElement || document.body).appendChild(bcard);
+    btm = setTimeout(bnext, 7000);
+  }
+  setInterval(function () {
+    try {
+      var K = window.__dbaKe;
+      if (!K) { if (bi >= 0) bend(false); bK = null; return; }
+      if (K === bK) { if (K.over && bi >= 0) bend(false); return; }
+      bK = K; if (K.over || ls('dba_btut_done')) return;
+      window.__dbaBTut = true; setTimeout(function () { if (window.__dbaKe === K) bnext(); else window.__dbaBTut = false; }, 1200);
+    } catch (e) {}
+  }, 500);
+
   /* riepilogo all'uscita (pulsante porta / menu) */
   function summary(go) {
     var q = Q(); if (!q || !q.st || !S0) { go(); return; }

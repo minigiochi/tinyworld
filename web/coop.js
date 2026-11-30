@@ -474,6 +474,7 @@
 
   /* ---------- elenco giocatori online (mondo sempre attivo) ---------- */
   var PAN = null, panOpen = false;
+  setInterval(function () { try { if (PAN) PAN.style.display = window.__dbaKe ? 'none' : ''; } catch (e) {} }, 400);
   function panelUpdate() {
     if (!W.on || !SRV) { if (PAN) { PAN.remove(); PAN = null; } return; }
     var host = document.fullscreenElement || document.body;

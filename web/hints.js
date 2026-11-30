@@ -3,7 +3,7 @@
   var el = null, tmr = [];
   function say(t, top, ms) {
     try {
-      if (window.__dbaKe && window.__dbaKe.over) return;
+      if (window.__dbaKe && window.__dbaKe.over) return; if (window.__dbaBTut) return;
       if (document.getElementById('dbaInv') || document.querySelector('.dba-mo')) return;
       if (!el) { el = document.createElement('div'); el.id = 'dbaHintBar'; } var par = document.fullscreenElement || document.body; if (el.parentNode !== par) par.appendChild(el);
       el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);z-index:2147483000;pointer-events:none;width:max-content;max-width:86vw;text-align:center;font:600 13px system-ui,sans-serif;color:#fde68a;background:rgba(8,6,16,.72);border:1px solid rgba(251,191,36,.35);border-radius:999px;padding:6px 14px;text-shadow:0 1px 2px #000;transition:opacity .5s;opacity:0;' + (top ? 'top:' + top + 'px' : 'bottom:200px');
