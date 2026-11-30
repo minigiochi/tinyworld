@@ -716,3 +716,8 @@ Segmenti di default a 3 (2 su telefono) in creatore/battaglia (prima 1: tronco e
 - Dal pannello 👥 online: "Invita" accanto a un giocatore → l'altro vede "ti invita nel gruppo" con Accetta/No (scade dopo 60 s). Max 4 membri; "Esci" nel pannello abbandona il gruppo; chi si disconnette esce da solo.
 - Quando un membro attacca un nemico, il server chiama in battaglia anche gli altri membri del gruppo, anche lontani (oltre ai giocatori entro 90 unità). Server: `pinv/pacc/plv` → `pq/pst/pmsg`.
 - Verificato in locale con 2 browser: invito, accettazione, battaglia partita per entrambi con ~420 unità di distanza, uscita dal gruppo. Non verificato: 3-4 membri, telefono, Render.
+
+## Chat ed emote
+- Pulsante 💬 accanto a "👥 online": 8 frasi rapide (👋 Ciao!, ⚔️ Aiuto!, …) più testo libero (max 80 caratteri). Con un gruppo attivo compare "Solo al gruppo". I messaggi appaiono in un elenco in basso a sinistra (max 5, spariscono dopo 9 s).
+- Server (`ch` → `chm`): max 1 messaggio ogni 1,2 s per giocatore, `<>` e caratteri di controllo rimossi; il client mostra sempre testo semplice, mai HTML. Nessun filtro parolacce né moderazione, nessuna cronologia salvata.
+- Verificato in locale con 2 browser: frasi rapide, testo libero, tag HTML neutralizzati, anti-spam, aspetto su telefono (390×780). Non verificato: modalità "solo gruppo", tastiera reale del telefono.

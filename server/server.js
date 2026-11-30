@@ -193,6 +193,12 @@ wss.on('connection', (ws) => {
       const f = me.fight; if (f && typeof m.u === 'string' && f.owners[m.u] === me.id && ['cast', 'ult', 'dodge'].indexOf(m.a) >= 0) fightInput(f, m);
     } else if (m.t === 'wfe') {
       fightLeave(me, false);
+    } else if (m.t === 'ch') {
+      // chat: max 1 messaggio ogni 1,2 s, 80 caratteri, ripetuto a tutti (il client lo mostra come testo, mai HTML)
+      const now = Date.now(); if (now - (me.chAt || 0) < 1200) return; me.chAt = now;
+      let txt = String(m.s || '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80); if (!txt) return;
+      const o = { t: 'chm', i: me.id, n: String(me.name || 'Giocatore').slice(0, 20), s: txt, p: m.p === 1 && me.party ? 1 : 0 };
+      if (o.p) me.party.members.forEach((id) => { const q = players.get(id); if (q) send(q.ws, o); }); else broadcast(o);
     } else if (m.t === 'pinv') { partyInvite(me, m);
     } else if (m.t === 'pacc') { partyAccept(me, m);
     } else if (m.t === 'plv') { partyLeave(me);

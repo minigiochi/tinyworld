@@ -143,6 +143,7 @@
       else if (m.t === 'wstart') worldStart(m);
       else if (m.t === 'wj') { if (W.on && m.p) W.pl[m.p.i] = m.p; }
       else if (m.t === 'pst') { W.party = m.m && m.m.length > 1 ? m.m : null; PAN && (PAN._k = null); panelUpdate(); if (W.party) note('👥 Gruppo: ' + W.party.map(function (x) { return x.name; }).join(', ')); }
+      else if (m.t === 'chm') { chatShow(m); }
       else if (m.t === 'pq') { partyAsk(m); }
       else if (m.t === 'pmsg') { note(m.s); }
       else if (m.t === 'wall') { W.all = m.p; W.nAll = m.n; if (m.wb) { W.wbi = m.wb; W.wbT = performance.now(); } panelUpdate(); wbUpdate(); }
@@ -479,10 +480,10 @@
     if (!PAN) {
       PAN = document.createElement('div'); PAN.id = 'dbaPlayers';
       PAN.style.cssText = 'position:fixed;left:62px;top:calc(env(safe-area-inset-top,0px) + 112px);z-index:20001;font:600 12px system-ui,sans-serif;color:#fde68a;max-width:240px';
-      PAN.addEventListener('click', function (e) { var iv = e.target.closest('button[data-inv]'); if (iv) { psend({ t: 'pinv', to: +iv.dataset.inv }); return; } if (e.target.closest('button[data-plv]')) { psend({ t: 'plv' }); return; } var b = e.target.closest('button[data-go]'); if (b) { var p = (W.all || []).filter(function (r) { return r[0] === +b.dataset.go; })[0]; if (p && window.__owW) { try { window.__owW.push(p[1] + 5, p[2] + 5); } catch (x) {} } panOpen = false; PAN._k = null; panelUpdate(); } else if (e.target.closest('[data-tg]')) { panOpen = !panOpen; PAN._k = null; panelUpdate(); } });
+      PAN.addEventListener('click', function (e) { if (e.target.closest('[data-chat]')) { chatBox(); return; } var iv = e.target.closest('button[data-inv]'); if (iv) { psend({ t: 'pinv', to: +iv.dataset.inv }); return; } if (e.target.closest('button[data-plv]')) { psend({ t: 'plv' }); return; } var b = e.target.closest('button[data-go]'); if (b) { var p = (W.all || []).filter(function (r) { return r[0] === +b.dataset.go; })[0]; if (p && window.__owW) { try { window.__owW.push(p[1] + 5, p[2] + 5); } catch (x) {} } panOpen = false; PAN._k = null; panelUpdate(); } else if (e.target.closest('[data-tg]')) { panOpen = !panOpen; PAN._k = null; panelUpdate(); } });
     }
     if (PAN.parentNode !== host) host.appendChild(PAN);
-    var me = window.__dbaWAPI && window.__dbaWAPI.me, n = (W.all || []).length, h = '<button data-tg="1" style="padding:6px 10px;border-radius:14px;border:1px solid rgba(251,191,36,.6);background:rgba(10,8,18,.8);color:#fde68a;font:inherit">👥 ' + Math.max(n, W.nAll || 0) + ' online</button>';
+    var me = window.__dbaWAPI && window.__dbaWAPI.me, n = (W.all || []).length, h = '<button data-tg="1" style="padding:6px 10px;border-radius:14px;border:1px solid rgba(251,191,36,.6);background:rgba(10,8,18,.8);color:#fde68a;font:inherit">👥 ' + Math.max(n, W.nAll || 0) + ' online</button><button data-chat="1" style="margin-left:6px;padding:6px 10px;border-radius:14px;border:1px solid rgba(251,191,36,.6);background:rgba(10,8,18,.8);color:#fde68a;font:inherit">💬</button>';
     if (panOpen) {
       h += '<div style="margin-top:6px;padding:8px;border-radius:12px;background:rgba(10,8,18,.9);border:1px solid #334155">';
       (W.all || []).forEach(function (r) {
@@ -497,6 +498,33 @@
     else if (panOpen) (W.all || []).forEach(function (r) { var sp = PAN.querySelector('span[data-d="' + r[0] + '"]'); if (sp && me) sp.textContent = Math.round(Math.hypot(r[1] - me.x, r[2] - me.z)) + ' m'; });
   }
 
+  /* ---------- chat ed emote ---------- */
+  var CHF = null, CHI = null, CHB = null, chOpen = false, QUICK = ['👋 Ciao!', '⚔️ Aiuto!', '👍', '😂', '🙏 Grazie', '🏃 Seguimi', '❤️', '🎉'];
+  function chatHost() { return document.fullscreenElement || document.body; }
+  function chatShow(m) {
+    if (!CHF) { CHF = document.createElement('div'); CHF.style.cssText = 'position:fixed;left:64px;bottom:calc(env(safe-area-inset-bottom,0px) + 290px);z-index:20000;max-width:60vw;pointer-events:none;font:600 12px system-ui,sans-serif;display:flex;flex-direction:column;gap:3px'; }
+    if (CHF.parentNode !== chatHost()) chatHost().appendChild(CHF);
+    var r = document.createElement('div'); r.style.cssText = 'padding:4px 9px;border-radius:12px;background:rgba(10,8,18,.78);color:#f1f5f9;border:1px solid ' + (m.p ? '#4ade80' : '#475569') + ';word-break:break-word;transition:opacity .6s';
+    var n = document.createElement('b'); n.style.color = m.p ? '#86efac' : '#fde68a'; n.textContent = (m.p ? '👥 ' : '') + m.n + ': ';
+    r.appendChild(n); r.appendChild(document.createTextNode(m.s)); CHF.appendChild(r);
+    while (CHF.children.length > 5) CHF.firstChild.remove();
+    setTimeout(function () { r.style.opacity = '0'; setTimeout(function () { r.remove(); }, 700); }, 9000);
+  }
+  function chatSend(txt, party) { txt = String(txt || '').trim(); if (txt) psend({ t: 'ch', s: txt, p: party ? 1 : 0 }); }
+  function chatBox() {
+    if (CHB) { CHB.remove(); CHB = null; chOpen = false; return; }
+    chOpen = true; CHB = document.createElement('div');
+    CHB.style.cssText = 'position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 110px);transform:translateX(-50%);z-index:2147483000;width:min(92vw,360px);box-sizing:border-box;padding:8px;border-radius:14px;border:2px solid #fbbf24;background:rgba(20,14,8,.96);font:600 13px system-ui,sans-serif;color:#fde68a';
+    CHB.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:7px">' + QUICK.map(function (q, i) { return '<button data-q="' + i + '" style="padding:5px 9px;border-radius:12px;border:1px solid #475569;background:#1e293b;color:#f1f5f9;font:inherit">' + E(q) + '</button>'; }).join('') + '</div>' +
+      '<div style="display:flex;gap:6px"><input maxlength="80" placeholder="Scrivi…" style="flex:1;min-width:0;padding:7px 9px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff;font:inherit;font-size:16px"><button data-s="1" style="padding:6px 10px;border-radius:10px;border:0;background:#16a34a;color:#fff;font:inherit">Invia</button></div>' +
+      '<label style="display:' + (W.party ? 'flex' : 'none') + ';gap:6px;align-items:center;margin-top:6px;font-weight:600"><input type="checkbox" data-p="1"> Solo al gruppo</label>';
+    var inp = CHB.querySelector('input[maxlength]'), cp = CHB.querySelector('[data-p]');
+    function go() { chatSend(inp.value, cp && cp.checked); inp.value = ''; }
+    CHB.addEventListener('click', function (e) { var q = e.target.closest('[data-q]'); if (q) { chatSend(QUICK[+q.dataset.q], cp && cp.checked); chatBox(); } else if (e.target.closest('[data-s]')) { go(); chatBox(); } });
+    inp.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') { go(); chatBox(); } });
+    ['keyup', 'keypress'].forEach(function (k) { inp.addEventListener(k, function (e) { e.stopPropagation(); }); });
+    chatHost().appendChild(CHB);
+  }
   function psend(o) { try { if (C.peers[0]) C.peers[0].send(o); } catch (e) {} }
   function partyAsk(m) {
     var host = document.fullscreenElement || document.body, d = document.createElement('div');
