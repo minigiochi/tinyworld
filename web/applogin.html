@@ -6,11 +6,11 @@
 /* Aperta nel browser dall'app Android. Accesso Google a reindirizzamento (senza popup): il token torna nell'indirizzo (#access_token)
    e viene consegnato all'app tramite il server (3 minuti, una sola lettura). Richiede tra gli "URI di reindirizzamento autorizzati"
    del client Web: https://<questo sito>/applogin.html */
+var BACK='tinyworld://done';
 var q=new URLSearchParams(location.search),h=new URLSearchParams(location.hash.replace(/^#/,'')),
     c=q.get('c')||h.get('state')||'',m=document.getElementById('m'),b=document.getElementById('b'),s=document.getElementById('s'),
     RU=location.origin+'/applogin.html';
 var left=5,tm=null;
-var BACK='tinyworld://done';
 function leave(byUser){clearInterval(tm);try{window.close()}catch(e){}
   s.innerHTML='Puoi chiudere questa pagina.';
   var k=document.getElementById('back');k.style.display='inline-block';
@@ -23,7 +23,7 @@ if(!/^[a-f0-9]{32}$/.test(c)){m.textContent="Link non valido: riapri l'accesso d
 else if(h.get('access_token')){
   b.style.display='none';m.textContent='Collegamento all\'app…';
   fetch('/apphand',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({c:c,token:h.get('access_token'),exp:+h.get('expires_in')||3600})})
-   .then(function(x){if(!x.ok)throw 0;m.textContent="✅ Fatto! Torna all'app Tiny World.";history.replaceState(null,'',location.pathname);countdown()})
+   .then(function(x){if(!x.ok)throw 0;m.textContent="✅ Fatto! Torna all'app Tiny World.";history.replaceState(null,'',location.pathname);countdown();setTimeout(function(){location.href=BACK},400)})
    .catch(function(){fail('Errore di collegamento. Riprova.');s.textContent=''});
 }else if(h.get('error')||q.get('error')){fail('Accesso non riuscito ('+(h.get('error')||q.get('error'))+'). Riprova.');s.textContent=''}
 b.onclick=function(){
