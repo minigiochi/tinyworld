@@ -21,6 +21,7 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npx cap add android
+          npx capacitor-assets generate --android
           npx cap sync android
       - name: Compila
         working-directory: android-app/android
