@@ -1,0 +1,11 @@
+{
+  "appId": "it.minigiochi.tinyworld",
+  "appName": "Tiny World",
+  "webDir": "www",
+  "backgroundColor": "#0b0714",
+  "server": {
+    "androidScheme": "https",
+    "allowNavigation": ["tinyworld-uyf6.onrender.com", "minigiochi.github.io"]
+  },
+  "android": { "allowMixedContent": false }
+}
