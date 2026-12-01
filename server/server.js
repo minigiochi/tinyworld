@@ -34,9 +34,26 @@ function send(ws, o) { if (ws.readyState === 1) { try { ws.send(JSON.stringify(o
 function broadcast(o, except) { players.forEach((p) => { if (p.id !== except) send(p.ws, o); }); }
 
 /* ---------- HTTP ---------- */
+const HAND = new Map();   // codice → { token, exp, t } (in memoria, 3 minuti, letto una volta sola)
 const server = http.createServer((req, res) => {
   const url = decodeURIComponent((req.url || '/').split('?')[0]);
   if (history.handle(req, res, url, new URL(req.url || '/', 'http://x').searchParams)) return;
+  if (url === '/apphand') {   // passaggio del token Google dal browser all'app Android (l'accesso Google non funziona nella WebView)
+    const cors = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
+    const sp = new URL(req.url || '/', 'http://x').searchParams, code = sp.get('c') || '';
+    const now = Date.now(); HAND.forEach((v, k) => { if (now - v.t > 180000) HAND.delete(k); });
+    if (req.method === 'GET') {
+      const v = /^[a-f0-9]{32}$/.test(code) && HAND.get(code);
+      if (v) HAND.delete(code);
+      res.writeHead(200, cors); res.end(JSON.stringify(v ? { ok: 1, token: v.token, exp: v.exp } : { ok: 0 })); return;
+    }
+    if (req.method === 'POST') {
+      let b = ''; req.on('data', (d) => { b += d; if (b.length > 4000) req.destroy(); });
+      req.on('end', () => { try { const o = JSON.parse(b); if (/^[a-f0-9]{32}$/.test(o.c) && typeof o.token === 'string' && o.token.length < 3000 && HAND.size < 300) { HAND.set(o.c, { token: o.token, exp: Math.min(+o.exp || 3600, 3600), t: Date.now() }); res.writeHead(200, cors); res.end('{"ok":1}'); return; } } catch (e) { /* ignora */ } res.writeHead(400, cors); res.end('{"ok":0}'); });
+      return;
+    }
+    res.writeHead(405); res.end(); return;
+  }
   if (url === '/healthz') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
     const nw = Date.now(); res.end(JSON.stringify({ ok: true, players: players.size, uptimeS: Math.round((nw - started) / 1000), list: [...players.values()].map((p) => ({ id: p.id, name: p.name, conn: Math.round((nw - p.joined) / 1000), idle: Math.round((nw - (p.seen || p.joined)) / 1000), pos: p.ts ? [Math.round(p.x), Math.round(p.z)] : null })) }));
