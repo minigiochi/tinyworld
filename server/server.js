@@ -88,7 +88,7 @@ function fightLeave(p, drop) {
 }
 function fightInput(f, m) { const k = f.tick + FD; f.parts.forEach((id) => { const q = players.get(id); if (q) send(q.ws, { t: 'i', k, u: m.u, a: m.a, i: m.i | 0 }); }); }
 /* ---------- party a inviti (max 4): i membri vengono chiamati in battaglia anche se lontani ---------- */
-const PARTY_MAX = 4;
+const PARTY_MAX = 8, FIGHT_MAX = 8;   // massimo giocatori per gruppo e per battaglia condivisa
 function partySync(P) { const m = [...P.members].map((id) => players.get(id)).filter(Boolean); P.members = new Set(m.map((q) => q.id)); m.forEach((q) => { q.party = P; send(q.ws, { t: 'pst', m: m.map((x) => ({ id: x.id, name: String(x.name || 'Giocatore').slice(0, 20) })) }); }); if (m.length < 2) { m.forEach((q) => { q.party = null; send(q.ws, { t: 'pst', m: [] }); }); } }
 function partyLeave(me) { const P = me.party; if (!P) return; me.party = null; P.members.delete(me.id); send(me.ws, { t: 'pst', m: [] }); partySync(P); }
 function partyInvite(me, m) {
@@ -113,6 +113,9 @@ function wreq(me, m) {
   const now = Date.now(), bj = m.boss && typeof m.boss === 'object' ? m.boss : null, hero = heroOk(m.hero);
   if (!bj || !hero || me.fight || me.pend || now - me.ts > 6000 || fights.size >= 40) { send(me.ws, { t: 'wdeny' }); return; }
   const cands = []; players.forEach((q) => { if (q !== me && !q.fight && !q.pend && now - q.ts < 6000 && (Math.hypot(q.x - me.x, q.z - me.z) <= FR || (me.party && q.party === me.party))) cands.push(q); });
+  // compagni di gruppo per primi, poi i più vicini; la battaglia ha al massimo FIGHT_MAX giocatori (richiedente incluso)
+  cands.sort((a, b) => ((b.party === me.party && me.party ? 1 : 0) - (a.party === me.party && me.party ? 1 : 0)) || (Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z)));
+  cands.length = Math.min(cands.length, FIGHT_MAX - 1);
   if (!cands.length) { send(me.ws, { t: 'wdeny' }); return; }
   const fid = nextFight++;
   me.pend = { f: fid, cands, got: {}, boss: bj, hero, Hs: Array.isArray(m.Hs) ? m.Hs : [], ei: m.ei | 0, t: setTimeout(() => fightBegin(me), 1500) };
