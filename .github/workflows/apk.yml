@@ -22,6 +22,17 @@ jobs:
           npm install --no-audit --no-fund
           npx cap add android
           npx capacitor-assets generate --android
+          python3 - <<'PY'
+          p='android/app/src/main/AndroidManifest.xml'; s=open(p).read()
+          f='''<intent-filter>
+                  <action android:name="android.intent.action.VIEW" />
+                  <category android:name="android.intent.category.DEFAULT" />
+                  <category android:name="android.intent.category.BROWSABLE" />
+                  <data android:scheme="tinyworld" />
+              </intent-filter>
+          '''
+          i=s.index('</activity>'); s=s[:i]+f+s[i:]; open(p,'w').write(s)
+          PY
           npx cap sync android
       - name: Compila
         working-directory: android-app/android
