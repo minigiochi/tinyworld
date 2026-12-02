@@ -1,0 +1,33 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Accesso Tiny World</title>
+<style>body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0b0714;color:#fde68a;font:600 16px system-ui,sans-serif;text-align:center;padding:20px}button{padding:14px 22px;border-radius:14px;border:0;background:#fbbf24;color:#2a1a05;font:800 17px system-ui}small{opacity:.9;font-weight:700;font-size:18px;word-break:break-word}</style></head>
+<body><div style="font-size:22px;font-weight:800">🌍 Tiny World</div><div id="m">Accedi con Google per collegare l'app.</div><button id="x" aria-label="Chiudi" style="display:none;position:fixed;top:12px;right:12px;width:44px;height:44px;padding:0;border-radius:50%;background:rgba(255,255,255,.14);color:#fde68a;font:700 22px system-ui">✕</button><a id="back" href="tinyworld://done" style="display:none;padding:14px 22px;border-radius:14px;background:#16a34a;color:#fff;font:800 17px system-ui;text-decoration:none">↩ Torna all'app</a><button id="b">Accedi con Google</button><small id="s">Poi torna nell'app Tiny World: la trovi già collegata.</small>
+<script src="auth-config.js"></script>
+<script>
+/* Aperta nel browser dall'app Android. Accesso Google a reindirizzamento (senza popup): il token torna nell'indirizzo (#access_token)
+   e viene consegnato all'app tramite il server (3 minuti, una sola lettura). Richiede tra gli "URI di reindirizzamento autorizzati"
+   del client Web: https://<questo sito>/applogin.html */
+var BACK='tinyworld://done';
+var q=new URLSearchParams(location.search),h=new URLSearchParams(location.hash.replace(/^#/,'')),
+    c=q.get('c')||h.get('state')||'',m=document.getElementById('m'),b=document.getElementById('b'),s=document.getElementById('s'),
+    RU=location.origin+'/applogin.html';
+var left=5,tm=null;
+function leave(byUser){clearInterval(tm);try{window.close()}catch(e){}
+  s.innerHTML='Puoi chiudere questa pagina.';
+  var k=document.getElementById('back');k.style.display='inline-block';
+  if(byUser===true)location.href=BACK}   /* il collegamento all'app parte solo da un tocco: senza tocco Chrome lo blocca */
+function countdown(){var x=document.getElementById('x');x.style.display='block';x.onclick=function(){leave(true)};
+  s.textContent='Questa pagina si chiude tra '+left+' secondi…';
+  tm=setInterval(function(){left--;if(left<=0){leave()}else s.textContent='Questa pagina si chiude tra '+left+' second'+(left==1?'o':'i')+'…'},1000)}
+function fail(t){m.textContent=t;b.style.display='';}
+if(!/^[a-f0-9]{32}$/.test(c)){m.textContent="Link non valido: riapri l'accesso dall'app.";b.style.display='none';s.style.display='none'}
+else if(h.get('access_token')){
+  b.style.display='none';m.textContent='Collegamento all\'app…';
+  fetch('/apphand',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({c:c,token:h.get('access_token'),exp:+h.get('expires_in')||3600})})
+   .then(function(x){if(!x.ok)throw 0;m.textContent="✅ Fatto! Torna all'app Tiny World.";history.replaceState(null,'',location.pathname);countdown();setTimeout(function(){location.href=BACK},400)})
+   .catch(function(){fail('Errore di collegamento. Riprova.');s.textContent=''});
+}else if(h.get('error')||q.get('error')){fail('Accesso non riuscito ('+(h.get('error')||q.get('error'))+'). Riprova.');s.textContent=''}
+b.onclick=function(){
+  location.href='https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:DBA_AUTH_CONFIG.googleClientId,redirect_uri:RU,response_type:'token',
+    scope:'https://www.googleapis.com/auth/drive.appdata openid email profile',state:c,prompt:'select_account',include_granted_scopes:'true'});
+};
+</script></body></html>
