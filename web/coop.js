@@ -144,6 +144,7 @@
       else if (m.t === 'wj') { if (W.on && m.p) W.pl[m.p.i] = m.p; }
       else if (m.t === 'pst') { W.party = m.m && m.m.length > 1 ? m.m : null; PAN && (PAN._k = null); panelUpdate(); if (W.party) note('👥 Gruppo: ' + W.party.map(function (x) { return x.name; }).join(', ')); }
       else if (m.t === 'chm') { chatShow(m); }
+      else if (m.t === 'lbr') { lbShow(m); }
       else if (m.t === 'pq') { partyAsk(m); }
       else if (m.t === 'pmsg') { note(m.s); }
       else if (m.t === 'wall') { W.all = m.p; W.nAll = m.n; if (m.wb) { W.wbi = m.wb; W.wbT = performance.now(); } panelUpdate(); wbUpdate(); }
@@ -481,10 +482,10 @@
     if (!PAN) {
       PAN = document.createElement('div'); PAN.id = 'dbaPlayers';
       PAN.style.cssText = 'position:fixed;left:62px;top:calc(env(safe-area-inset-top,0px) + 112px);z-index:20001;font:600 12px system-ui,sans-serif;color:#fde68a;max-width:240px';
-      PAN.addEventListener('click', function (e) { if (e.target.closest('[data-chat]')) { chatBox(); return; } var iv = e.target.closest('button[data-inv]'); if (iv) { psend({ t: 'pinv', to: +iv.dataset.inv }); return; } if (e.target.closest('button[data-plv]')) { psend({ t: 'plv' }); return; } var b = e.target.closest('button[data-go]'); if (b) { var p = (W.all || []).filter(function (r) { return r[0] === +b.dataset.go; })[0]; if (p && window.__owW) { try { window.__owW.push(p[1] + 5, p[2] + 5); } catch (x) {} } panOpen = false; PAN._k = null; panelUpdate(); } else if (e.target.closest('[data-tg]')) { panOpen = !panOpen; PAN._k = null; panelUpdate(); } });
+      PAN.addEventListener('click', function (e) { if (e.target.closest('[data-chat]')) { chatBox(); return; } if (e.target.closest('[data-lb]')) { lbOpen(); return; } var iv = e.target.closest('button[data-inv]'); if (iv) { psend({ t: 'pinv', to: +iv.dataset.inv }); return; } if (e.target.closest('button[data-plv]')) { psend({ t: 'plv' }); return; } var b = e.target.closest('button[data-go]'); if (b) { var p = (W.all || []).filter(function (r) { return r[0] === +b.dataset.go; })[0]; if (p && window.__owW) { try { window.__owW.push(p[1] + 5, p[2] + 5); } catch (x) {} } panOpen = false; PAN._k = null; panelUpdate(); } else if (e.target.closest('[data-tg]')) { panOpen = !panOpen; PAN._k = null; panelUpdate(); } });
     }
     if (PAN.parentNode !== host) host.appendChild(PAN);
-    var me = window.__dbaWAPI && window.__dbaWAPI.me, n = (W.all || []).length, h = '<button data-tg="1" style="padding:6px 10px;border-radius:14px;border:1px solid rgba(251,191,36,.6);background:rgba(10,8,18,.8);color:#fde68a;font:inherit">👥 ' + Math.max(n, W.nAll || 0) + ' online</button><button data-chat="1" style="margin-left:6px;padding:6px 10px;border-radius:14px;border:1px solid rgba(251,191,36,.6);background:rgba(10,8,18,.8);color:#fde68a;font:inherit">💬</button>';
+    var me = window.__dbaWAPI && window.__dbaWAPI.me, n = (W.all || []).length, h = '<button data-tg="1" style="padding:6px 10px;border-radius:14px;border:1px solid rgba(251,191,36,.6);background:rgba(10,8,18,.8);color:#fde68a;font:inherit">👥 ' + Math.max(n, W.nAll || 0) + ' online</button><button data-chat="1" style="margin-left:6px;padding:6px 10px;border-radius:14px;border:1px solid rgba(251,191,36,.6);background:rgba(10,8,18,.8);color:#fde68a;font:inherit">💬</button><button data-lb="1" style="margin-left:6px;padding:6px 10px;border-radius:14px;border:1px solid rgba(251,191,36,.6);background:rgba(10,8,18,.8);color:#fde68a;font:inherit">🏆</button>';
     if (panOpen) {
       h += '<div style="margin-top:6px;padding:8px;border-radius:12px;background:rgba(10,8,18,.9);border:1px solid #334155">';
       (W.all || []).forEach(function (r) {
@@ -525,6 +526,32 @@
     inp.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') { go(); chatBox(); } });
     ['keyup', 'keypress'].forEach(function (k) { inp.addEventListener(k, function (e) { e.stopPropagation(); }); });
     chatHost().appendChild(CHB);
+  }
+  /* ---------- classifica settimanale ---------- */
+  var LBB = null, LBD = null, LBT = 'k';
+  function lbReport() { try { var q = window.__dbaDaily && window.__dbaDaily.Q(); if (q && q.st && C.peers[0]) psend({ t: 'lb', k: q.st.kills | 0, c: q.st.chests | 0 }); } catch (e) {} }
+  setInterval(function () { if (W.on) lbReport(); }, 60000);
+  var lbGot = false, lbSoon = setInterval(function () { if (lbGot) { clearInterval(lbSoon); return; } if (W.on && C.peers[0]) { lbReport(); psend({ t: 'lbq' }); } }, 4000);   /* finché il server non risponde, riprova: i messaggi prima del hello vengono ignorati */
+  function lbDraw() {
+    if (!LBB || !LBD) return;
+    var d = LBD[LBT], T = { k: '⚔️ Mostri', c: '🎁 Forzieri' }, h = '<div style="font-weight:800;font-size:16px;text-align:center;margin-bottom:6px">🏆 Classifica settimanale</div><div style="text-align:center;opacity:.75;font-size:12px;margin-bottom:8px">Si azzera ogni lunedì (da ' + E(LBD.w) + ')</div><div style="display:flex;gap:6px;margin-bottom:8px">';
+    ['k', 'c'].forEach(function (k) { h += '<button data-lt="' + k + '" style="flex:1;padding:7px;border-radius:10px;border:' + (k === LBT ? '2px solid #fbbf24' : '1px solid #475569') + ';background:#1e293b;color:#f1f5f9;font:inherit">' + T[k] + '</button>'; });
+    h += '</div>';
+    if (!d.top.length) h += '<div style="text-align:center;padding:14px 0;opacity:.8">Nessun risultato ancora questa settimana.</div>';
+    d.top.forEach(function (r, i) { h += '<div style="display:flex;gap:8px;padding:5px 6px;border-radius:8px;' + (r.me ? 'background:rgba(251,191,36,.18);' : '') + '"><span style="width:26px">' + (i < 3 ? ['🥇', '🥈', '🥉'][i] : (i + 1) + '.') + '</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + E(r.n) + '</span><b>' + r.v + '</b></div>'; });
+    h += '<div style="margin-top:8px;text-align:center;font-size:13px">' + (d.rank ? 'Tu: <b>#' + d.rank + '</b> su ' + d.tot + ' · ' + d.mine + ' questa settimana' : 'Non sei ancora in classifica: gioca online per entrare!') + '</div>';
+    h += '<button data-lx="1" style="display:block;margin:10px auto 0;padding:8px 22px;border-radius:12px;border:0;background:#475569;color:#fff;font:inherit">Chiudi</button>';
+    LBB.innerHTML = h;
+  }
+  function lbShow(m) { LBD = m; lbGot = true; if (LBB) lbDraw(); }
+  function lbOpen() {
+    if (LBB) { LBB.remove(); LBB = null; return; }
+    lbReport(); psend({ t: 'lbq' });
+    LBB = document.createElement('div');
+    LBB.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483000;width:min(92vw,340px);max-height:80vh;overflow:auto;box-sizing:border-box;padding:12px;border-radius:16px;border:2px solid #fbbf24;background:rgba(20,14,8,.97);font:600 14px system-ui,sans-serif;color:#fde68a';
+    LBB.innerHTML = '<div style="text-align:center;padding:20px">Caricamento…</div>';
+    LBB.addEventListener('click', function (e) { var t = e.target.closest('[data-lt]'); if (t) { LBT = t.dataset.lt; lbDraw(); } else if (e.target.closest('[data-lx]')) { LBB.remove(); LBB = null; } });
+    chatHost().appendChild(LBB); if (LBD) lbDraw(); setTimeout(function () { psend({ t: 'lbq' }); }, 900);
   }
   function psend(o) { try { if (C.peers[0]) C.peers[0].send(o); } catch (e) {} }
   function partyAsk(m) {

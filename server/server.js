@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const { WebSocketServer } = require('ws');
 const history = require('./history');
+const lb = require('./leaderboard');
 
 const PORT = +process.env.PORT || 8080;
 const SEED = (+process.env.WORLD_SEED || 20260101) | 0;
@@ -172,7 +173,7 @@ wss.on('connection', (ws) => {
       if (m.t !== 'hello') return;
       if (players.size >= MAX_PLAYERS) { send(ws, { t: 'wfull', max: MAX_PLAYERS }); ws.close(); return; }
       const hero = slim(m.hero); if (!hero) { send(ws, { t: 'werr', msg: 'Eroe non valido' }); ws.close(); return; }
-      me = { id: nextId++, ws, name: String(m.name || 'Giocatore').replace(/[<>&"]/g, '').slice(0, 20) || 'Giocatore', hero, x: 0, z: 0, h: 0, m: 0, j: 0, ts: 0, rowAt: 0, far: true, joined: Date.now(), seen: Date.now() };
+      me = { id: nextId++, ws, name: String(m.name || 'Giocatore').replace(/[<>&"]/g, '').slice(0, 20) || 'Giocatore', uid: String(m.uid || '').slice(0, 80), uk: String(m.uk || '').slice(0, 12), hero, x: 0, z: 0, h: 0, m: 0, j: 0, ts: 0, rowAt: 0, far: true, joined: Date.now(), seen: Date.now() };
       const others = []; players.forEach((p) => others.push({ i: p.id, name: p.name, hero: p.hero }));
       players.set(me.id, me);
       const roster = others.concat([{ i: me.id, name: me.name, hero: me.hero }]);
@@ -196,6 +197,8 @@ wss.on('connection', (ws) => {
       const f = me.fight; if (f && typeof m.u === 'string' && f.owners[m.u] === me.id && ['cast', 'ult', 'dodge'].indexOf(m.a) >= 0) fightInput(f, m);
     } else if (m.t === 'wfe') {
       fightLeave(me, false);
+    } else if (m.t === 'lb') { if (process.env.LB_DEBUG) log('lb', me.name, m.k, m.c); lb.report(me, m);
+    } else if (m.t === 'lbq') { send(me.ws, lb.query(me));
     } else if (m.t === 'ch') {
       // chat: max 1 messaggio ogni 1,2 s, 80 caratteri, ripetuto a tutti (il client lo mostra come testo, mai HTML)
       const now = Date.now(); if (now - (me.chAt || 0) < 1200) return; me.chAt = now;
@@ -241,5 +244,5 @@ setInterval(() => {
 setInterval(() => { wss.clients.forEach((ws) => { if ((ws.miss || 0) >= 3) { log('termino socket muto'); ws.terminate(); return; } ws.miss = ws.isAlive === false ? (ws.miss || 0) + 1 : 0; ws.isAlive = false; try { ws.ping(); } catch (e) {} }); }, 25000);
 
 function log() { console.log(new Date().toISOString(), ...arguments); }
-if (require.main === module) { history.start(); } if (require.main === module) server.listen(PORT, () => log('Tiny World server su porta', PORT, '· seme', SEED, '· web:', WEB));
+if (require.main === module) { history.start(); lb.start(); } if (require.main === module) server.listen(PORT, () => log('Tiny World server su porta', PORT, '· seme', SEED, '· web:', WEB));
 module.exports = { server, players };
