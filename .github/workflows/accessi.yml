@@ -1,9 +1,9 @@
-# Copia ogni 10 minuti il contatore degli utenti unici (anonimo + orario) da Render al ramo "stats".
+# Copia ogni 30 minuti il contatore degli utenti unici (anonimo + orario) da Render al ramo "stats".
 # Serve il secret ADMIN_KEY (lo stesso valore della variabile ADMIN_KEY su Render).
 name: Accessi
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '*/30 * * * *'
   workflow_dispatch:
 permissions:
   contents: write
@@ -28,11 +28,17 @@ jobs:
           git fetch origin stats:stats 2>/dev/null || git branch stats $(git rev-parse HEAD)
           git switch stats
       - name: Scarica lo storico dal server (sveglia Render se serve)
+        id: dl
         run: |
-          curl -fsS --retry 6 --retry-delay 20 --retry-all-errors --max-time 120 \
-            "$SERVER_URL/storico.json?key=$ADMIN_KEY" -o /tmp/s.json
-          jq -e '.users' /tmp/s.json >/dev/null
+          if curl -fsS --retry 6 --retry-delay 20 --retry-all-errors --max-time 120 \
+              "$SERVER_URL/storico.json?key=$ADMIN_KEY" -o /tmp/s.json && jq -e '.users' /tmp/s.json >/dev/null; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Render non risponde: riprovo al prossimo giro (nessun dato perso, il contatore resta sul server)"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Scrivi storico/accessi.json
+        if: steps.dl.outputs.ok == 'true'
         run: |
           mkdir -p storico
           [ -f storico/accessi.json ] && cp storico/accessi.json /tmp/old.json || echo '{"accessi":[]}' > /tmp/old.json
@@ -40,6 +46,7 @@ jobs:
           jq --slurpfile old /tmp/old.json '[.users|to_entries[]|{n:.value.num,utente:"anonimo",orario:((.value.first/1000|floor)|todate)}] as $new | ($old[0].accessi + $new)|group_by(.n)|map(.[0])|sort_by(.n)|{totale:(map(.n)|max // 0),accessi:.}' /tmp/s.json > storico/accessi.json
           cat storico/accessi.json | head -20
       - name: Commit se cambiato
+        if: steps.dl.outputs.ok == 'true'
         run: |
           git config user.name "tinyworld-bot"; git config user.email "bot@users.noreply.github.com"
           git add storico/accessi.json
